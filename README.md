@@ -1,5 +1,15 @@
 # Unity Black Hole Compute Simulation
 
+Watch a recorded tidal disruption flare, then compare frame times across 10,000, 100,000 and 250,000 particles. In the 100,000 particle capture the editor frame took 35.429 ms on the CPU path and 44.746 ms on the compute path.
+
+![Particle disk in a Unity 6 simulation](docs/interactive-preview.jpg)
+
+**[Compare six runs](https://portfolio.michaelrusinek.workers.dev/demos/blackhole-simulation/)** · [Case study](https://portfolio.michaelrusinek.workers.dev/work/blackhole-simulation/) · [Browser source](demo/)
+
+**Read the timers carefully.** The 0.039 ms dispatch figure measures CPU submission. GPU execution time is unknown. A second Unity project was running, so these captures cannot establish an isolated speedup. Changing a preset selects existing measurements. The film stays the same.
+
+From the repository root, run `python -m http.server 8000 --bind 127.0.0.1 --directory demo` and open [localhost:8000](http://localhost:8000/). The browser view needs no account or API key.
+
 A Unity 6 URP prototype for a GPU-driven black-hole accretion disk. The project combines deterministic particle populations, Paczynski-Wiita gravity, a Burst CPU backend, GPU compute integration and culling, velocity-stretched HDR billboards, and a stylized RenderGraph lensing pass.
 
 **Current build:** Unity 6000.6.3f1 with URP 17.6.0. The default scene uses the GPU Compute backend and 100,000 particles. All five EditMode checks pass. The six-case benchmark below was captured in the Unity Editor on the listed Windows/DX12 hardware.

@@ -169,3 +169,8 @@ Packages/packages-lock.json linguist-generated
 
 # Exceptions for .asset files such as lightning pre-baking
 LightingData.asset     binary
+
+# Small, directly viewable web preview files
+/docs/interactive-preview.jpg -filter -diff -merge -text
+/demo/disk.mp4 -filter -diff -merge -text
+/demo/disk.webp -filter -diff -merge -text

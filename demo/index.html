@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Blackhole | Michael Rusinek</title>
+    <meta name="description" content="Unity 6 / URP · Performance notebook" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="viewer.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <strong
+          ><svg viewBox="0 0 32 32" width="31" height="31" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M16 0 31 8 16 16 1 8Z M1 12 16 20 31 12V18L16 26 1 18Z M1 22 16 30 31 22V24L16 32 1 24Z"
+            /></svg
+          >Blackhole</strong
+        ><span class="tag">Unity 6 / URP · Performance notebook</span
+        ><a href="https://github.com/Mr444-dev/unity-blackhole-compute-sim">Source ↗</a>
+      </nav>
+    </header>
+    <main>
+      <div class="eyebrow">01 November 2026 &nbsp; / &nbsp; Direct3D 12</div>
+      <h1>What does a particle disk cost?</h1>
+      <p>
+        Explore six recorded Unity Editor runs. The clip shows a tidal disruption flare. Changing
+        the particle count selects a measurement while the footage stays the same.
+      </p>
+      <div class="split">
+        <section class="panel stage">
+          <video
+            aria-label="Unity recording of a flare in the particle disk"
+            muted
+            playsinline
+            controls
+            loop
+            preload="metadata"
+            poster="disk.webp"
+            src="disk.mp4"
+          ></video>
+          <div class="row even">
+            <h2>Accretion disk</h2>
+            <small>Unity capture · 2.63 s</small>
+          </div>
+        </section>
+        <section class="panel">
+          <div class="eyebrow">Recorded particle count</div>
+          <div class="row spaced" id="presets">
+            <button data-count="10000">10k</button><button data-count="100000">100k</button
+            ><button data-count="250000">250k</button>
+          </div>
+          <h2>Editor frame time</h2>
+          <div id="metrics" aria-live="polite"></div>
+          <div class="rule"></div>
+          <small>Hardware</small>
+          <p>GeForce GTX 1660 SUPER<br />Intel Core i3 13100F</p>
+        </section>
+      </div>
+      <div class="row even spaced">
+        <h2>Where the timer starts and stops</h2>
+        <a
+          href="https://github.com/Mr444-dev/unity-blackhole-compute-sim/blob/main/Blackhole-Benchmark-Results.md"
+          >Original measurements ↗</a
+        >
+      </div>
+      <div class="meters">
+        <article>
+          <small>CPU integration</small><b id="integration"></b>
+          <p>Integration jobs only.</p>
+        </article>
+        <article>
+          <small>CPU step</small><b id="step"></b>
+          <p>Includes culling, uploads and draw submission.</p>
+        </article>
+        <article>
+          <small>GPU dispatch submission</small><b id="dispatch"></b>
+          <p>CPU time spent issuing GPU work. GPU execution time is unknown.</p>
+        </article>
+      </div>
+      <p class="spaced mini">
+        30 warmup frames and 120 measured frames per case. Another Unity project ran concurrently.
+        These editor measurements cannot establish a hardware speedup or predict player performance.
+        WebGL uses the CPU fallback.
+      </p>
+    </main>
+  </body>
+</html>
