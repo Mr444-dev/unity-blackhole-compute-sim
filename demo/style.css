@@ -231,6 +231,10 @@ video {
   object-fit: contain;
   aspect-ratio: 16/9;
 }
+#download {
+  margin-top: 16px;
+  width: 100%;
+}
 #presets button {
   flex: 1;
 }

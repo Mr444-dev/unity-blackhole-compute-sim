@@ -52,11 +52,13 @@
             <button data-count="10000">10k</button><button data-count="100000">100k</button
             ><button data-count="250000">250k</button>
           </div>
-          <h2>Editor frame time</h2>
+          <h2>Mean editor frame time</h2>
           <div id="metrics" aria-live="polite"></div>
+          <p id="visible" aria-live="polite"></p>
           <div class="rule"></div>
           <small>Hardware</small>
           <p>GeForce GTX 1660 SUPER<br />Intel Core i3 13100F</p>
+          <button type="button" id="download">Download all six runs as CSV ↓</button>
         </section>
       </div>
       <div class="row even spaced">
@@ -82,6 +84,7 @@
       </div>
       <p class="spaced mini">
         30 warmup frames and 120 measured frames per case. Another Unity project ran concurrently.
+        The capture contains averages only. Per frame samples were unavailable for percentile estimates.
         These editor measurements cannot establish a hardware speedup or predict player performance.
         WebGL uses the CPU fallback.
       </p>

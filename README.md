@@ -56,6 +56,10 @@ The telemetry HUD sits 14 pixels from the top and left edges and measures 310 x 
 
 ## Measured benchmark
 
+The [historical capture](Blackhole-Benchmark-Results.md) reports means. The preview exports all six rows as CSV, including hardware, concurrent editor activity, visible counts and empty cells for metrics outside each backend. At 100k particles, dispatch submission took 0.039 ms but the full compute frame took 44.746 ms. A fast submission tells us very little about when the GPU finished.
+
+The updated [recorder](Assets/Scripts/Blackhole/Systems/BlackholeBenchmarkRecorder.cs) also reports p50, p95 and p99 on future sweeps. It fills one reusable buffer per case and sorts after sampling. With 120 samples, nearest rank p99 is the 119th sorted frame. That makes it sensitive to a single slow frame. Repeat the sweep in a standalone player with the other editor closed before drawing conclusions about tail latency. There are no raw frame samples for the archived run.
+
 Captured on **NVIDIA GeForce GTX 1660 SUPER (Direct3D12)** with a **13th Gen Intel Core i3-13100F**. Each case used 30 warmup frames followed by 120 measured frames in the Unity Editor.
 
 **Capture condition:** Another Unity project was in Play Mode on the same machine during collection. Frame-time values include that concurrent editor workload and are not an isolated performance baseline.
