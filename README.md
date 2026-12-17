@@ -6,6 +6,8 @@ Watch a recorded tidal disruption flare, then compare frame times across 10,000,
 
 **[Compare six runs](https://portfolio.michaelrusinek.workers.dev/demos/blackhole-simulation/)** · [Case study](https://portfolio.michaelrusinek.workers.dev/work/blackhole-simulation/) · [Browser source](demo/)
 
+**Try a frame budget.** Select 100k and 30 fps. The 33.33 ms budget leaves the CPU path 2.10 ms over and the compute path 11.41 ms over. The comparison uses whole editor frame means and cannot tell you the proportion of missed frames.
+
 **Read the timers carefully.** The 0.039 ms dispatch figure measures CPU submission. GPU execution time is unknown. A second Unity project was running, so these captures cannot establish an isolated speedup. Changing a preset selects existing measurements. The film stays the same.
 
 From the repository root, run `python -m http.server 8000 --bind 127.0.0.1 --directory demo` and open [localhost:8000](http://localhost:8000/). The browser view needs no account or API key.
@@ -55,6 +57,10 @@ On WebGL, or when compute and indirect drawing are unavailable, the simulation s
 The telemetry HUD sits 14 pixels from the top and left edges and measures 310 x 164 pixels. It reports backend, population, CPU timings, GPU command submission time, main-thread GC allocation, TDE cooldown, and orbit controls. GPU visible-particle count is asynchronous; it is shown only when readback succeeds. GPU dispatch submission is CPU time spent issuing commands, not GPU execution time.
 
 ## Measured benchmark
+
+The [historical capture](Blackhole-Benchmark-Results.md) reports means. The preview exports all six rows as CSV, including hardware, concurrent editor activity, visible counts and empty cells for metrics outside each backend. At 100k particles, dispatch submission took 0.039 ms but the full compute frame took 44.746 ms. A fast submission tells us very little about when the GPU finished.
+
+The updated [recorder](Assets/Scripts/Blackhole/Systems/BlackholeBenchmarkRecorder.cs) also reports p50, p95 and p99 on future sweeps. It fills one reusable buffer per case and sorts after sampling. With 120 samples, nearest rank p99 is the 119th sorted frame. That makes it sensitive to a single slow frame. Repeat the sweep in a standalone player with the other editor closed before drawing conclusions about tail latency. There are no raw frame samples for the archived run.
 
 Captured on **NVIDIA GeForce GTX 1660 SUPER (Direct3D12)** with a **13th Gen Intel Core i3-13100F**. Each case used 30 warmup frames followed by 120 measured frames in the Unity Editor.
 

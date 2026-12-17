@@ -96,6 +96,17 @@ namespace OmniTwin.BlackholeSimulation.Benchmarking
                 yield break;
             }
 
+            // Freeze the settings for the entire sweep, including the report header.
+            int measuredCount = sampleFrames;
+            int warmupCount = warmupFrames;
+            if (measuredCount < 1 || measuredCount > 1000000 || warmupCount < 1)
+            {
+                CompleteWithError("Use at least one warmup frame and 1 to 1,000,000 measured frames.");
+                yield break;
+            }
+
+            // Reuse a single buffer. Each supported case fills every slot before sorting.
+            var durations = new double[measuredCount];
             _rows = new BenchmarkRow[PopulationCount * BackendCount];
             int rowIndex = 0;
             for (int backendIndex = 0; backendIndex < BackendCount; backendIndex++)
@@ -111,7 +122,7 @@ namespace OmniTwin.BlackholeSimulation.Benchmarking
                     }
 
                     simulation.ConfigureForBenchmark(backend, particleCount);
-                    for (int frame = 0; frame < warmupFrames; frame++)
+                    for (int frame = 0; frame < warmupCount; frame++)
                         yield return null;
 
                     double frameMilliseconds = 0.0;
@@ -119,10 +130,11 @@ namespace OmniTwin.BlackholeSimulation.Benchmarking
                     double totalCpuStepMilliseconds = 0.0;
                     double gpuDispatchMilliseconds = 0.0;
                     long managedBytes = 0;
-                    for (int frame = 0; frame < sampleFrames; frame++)
+                    for (int frame = 0; frame < measuredCount; frame++)
                     {
                         yield return null;
-                        frameMilliseconds += Time.unscaledDeltaTime * 1000.0;
+                        durations[frame] = Time.unscaledDeltaTime * 1000.0;
+                        frameMilliseconds += durations[frame];
                         integrationMilliseconds += simulation.LastIntegrationMilliseconds;
                         totalCpuStepMilliseconds += simulation.LastTotalCpuStepMilliseconds;
                         gpuDispatchMilliseconds += simulation.LastGpuCommandMilliseconds;
@@ -185,28 +197,38 @@ namespace OmniTwin.BlackholeSimulation.Benchmarking
                         }
                     }
 
+                    Array.Sort(durations);
                     _rows[rowIndex++] = new BenchmarkRow(
                         backend,
                         particleCount,
-                        frameMilliseconds / sampleFrames,
-                        integrationMilliseconds / sampleFrames,
-                        totalCpuStepMilliseconds / sampleFrames,
-                        gpuDispatchMilliseconds / sampleFrames,
+                        frameMilliseconds / measuredCount,
+                        integrationMilliseconds / measuredCount,
+                        totalCpuStepMilliseconds / measuredCount,
+                        gpuDispatchMilliseconds / measuredCount,
                         visibleCount,
                         visibleCountAvailable,
                         visibleCountStatus,
-                        (double)managedBytes / sampleFrames,
-                        true);
+                        (double)managedBytes / measuredCount,
+                        true,
+                        NearestRank(durations, 50),
+                        NearestRank(durations, 95),
+                        NearestRank(durations, 99));
                 }
             }
 
-            if (ExportMarkdown(_rows))
+            if (ExportMarkdown(_rows, warmupCount, measuredCount))
                 CompleteSuccessfully();
             else
                 CompleteWithError("The benchmark sweep finished, but the Markdown report could not be written.");
         }
 
-        private bool ExportMarkdown(BenchmarkRow[] rows)
+        private static double NearestRank(double[] sorted, int percentile)
+        {
+            int rank = (sorted.Length * percentile + 99) / 100;
+            return sorted[rank - 1];
+        }
+
+        private bool ExportMarkdown(BenchmarkRow[] rows, int warmupCount, int measuredCount)
         {
             var markdown = new StringBuilder(3072);
             markdown.AppendLine("# Blackhole Simulation Benchmark");
@@ -214,7 +236,7 @@ namespace OmniTwin.BlackholeSimulation.Benchmarking
             markdown.Append("Captured: ").Append(DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture)).AppendLine();
             markdown.Append("Graphics: ").Append(SystemInfo.graphicsDeviceName).Append(" (").Append(SystemInfo.graphicsDeviceType).AppendLine(")");
             markdown.Append("CPU: ").Append(SystemInfo.processorType).AppendLine();
-            markdown.Append("Warmup frames: ").Append(warmupFrames).Append("; measured frames: ").Append(sampleFrames).AppendLine();
+            markdown.Append("Warmup frames: ").Append(warmupCount).Append("; measured frames: ").Append(measuredCount).AppendLine();
             markdown.AppendLine("GPU dispatch time is CPU submission wall time, not GPU execution time. CPU integration excludes culling and uploads; total CPU step includes Burst integration, Burst culling, particle/index uploads, and draw submission.");
             markdown.AppendLine();
             markdown.AppendLine("| Backend | Particles | Frame time (ms) | CPU integration (ms) | Total CPU step (ms) | GPU dispatch submission (ms) | Visible particles | Visible-count status | Managed GC alloc / frame (B) |");
@@ -243,6 +265,24 @@ namespace OmniTwin.BlackholeSimulation.Benchmarking
                     .Append(" | ").Append(row.ManagedBytesPerFrame.ToString("F1", CultureInfo.InvariantCulture)).AppendLine(" |");
             }
 
+            markdown.AppendLine();
+            markdown.AppendLine("## Frame time distribution");
+            markdown.AppendLine();
+            markdown.AppendLine("Nearest rank over measured frames in each supported case. Times include the entire frame.");
+            markdown.AppendLine();
+            markdown.AppendLine("| Backend | Particles | p50 (ms) | p95 (ms) | p99 (ms) |");
+            markdown.AppendLine("|---|---:|---:|---:|---:|");
+            foreach (BenchmarkRow row in rows)
+            {
+                if (!row.Available)
+                    continue;
+
+                markdown.Append("| ").Append(row.Backend)
+                    .Append(" | ").Append(row.ParticleCount.ToString(CultureInfo.InvariantCulture))
+                    .Append(" | ").Append(row.P50.ToString("F3", CultureInfo.InvariantCulture))
+                    .Append(" | ").Append(row.P95.ToString("F3", CultureInfo.InvariantCulture))
+                    .Append(" | ").Append(row.P99.ToString("F3", CultureInfo.InvariantCulture)).AppendLine(" |");
+            }
             markdown.AppendLine();
             markdown.AppendLine("A GPU visible count is exported only when its asynchronous readback succeeds. Unsupported or failed readbacks are explicitly marked and shown as an em dash; they are never presented as a measured zero.");
             markdown.AppendLine("Managed allocation measures bytes allocated on the simulation controller's main thread during each update.");
@@ -311,6 +351,9 @@ namespace OmniTwin.BlackholeSimulation.Benchmarking
             internal readonly string VisibleCountStatus;
             internal readonly double ManagedBytesPerFrame;
             internal readonly bool Available;
+            internal readonly double P50;
+            internal readonly double P95;
+            internal readonly double P99;
 
             internal BenchmarkRow(
                 SimulationBackend backend,
@@ -323,7 +366,10 @@ namespace OmniTwin.BlackholeSimulation.Benchmarking
                 bool visibleCountAvailable,
                 string visibleCountStatus,
                 double managedBytesPerFrame,
-                bool available)
+                bool available,
+                double p50 = 0,
+                double p95 = 0,
+                double p99 = 0)
             {
                 Backend = backend;
                 ParticleCount = particleCount;
@@ -336,6 +382,9 @@ namespace OmniTwin.BlackholeSimulation.Benchmarking
                 VisibleCountStatus = visibleCountStatus;
                 ManagedBytesPerFrame = managedBytesPerFrame;
                 Available = available;
+                P50 = p50;
+                P95 = p95;
+                P99 = p99;
             }
 
             internal static BenchmarkRow Unsupported(SimulationBackend backend, int particleCount, string reason)
