@@ -6,6 +6,8 @@ Watch a recorded tidal disruption flare, then compare frame times across 10,000,
 
 **[Compare six runs](https://portfolio.michaelrusinek.workers.dev/demos/blackhole-simulation/)** · [Case study](https://portfolio.michaelrusinek.workers.dev/work/blackhole-simulation/) · [Browser source](demo/)
 
+**Try a frame budget.** Select 100k and 30 fps. The 33.33 ms budget leaves the CPU path 2.10 ms over and the compute path 11.41 ms over. The comparison uses whole editor frame means and cannot tell you the proportion of missed frames.
+
 **Read the timers carefully.** The 0.039 ms dispatch figure measures CPU submission. GPU execution time is unknown. A second Unity project was running, so these captures cannot establish an isolated speedup. Changing a preset selects existing measurements. The film stays the same.
 
 From the repository root, run `python -m http.server 8000 --bind 127.0.0.1 --directory demo` and open [localhost:8000](http://localhost:8000/). The browser view needs no account or API key.

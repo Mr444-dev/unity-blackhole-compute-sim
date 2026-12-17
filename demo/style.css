@@ -286,3 +286,6 @@ article b {
 main > .row + p {
   margin-top: 12px;
 }
+
+#budget { font: inherit; background: #17191d; color: #ffcd89; border: 1px solid #64646c; padding: 8px; border-radius: 6px; }
+#margin { font-variant-numeric: tabular-nums; color: #ffdbac; }

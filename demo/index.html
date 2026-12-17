@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Blackhole | Michael Rusinek</title>
     <meta name="description" content="Unity 6 / URP · Performance notebook" />
-    <link rel="stylesheet" href="style.css" />
-    <script defer src="viewer.js"></script>
+    <link rel="stylesheet" href="style.css?v=2" />
+    <script defer src="viewer.js?v=2"></script>
   </head>
   <body>
     <header>
@@ -54,6 +54,16 @@
           </div>
           <h2>Mean editor frame time</h2>
           <div id="metrics" aria-live="polite"></div>
+          <div class="row even spaced">
+            <label for="budget">Target frame rate</label>
+            <select id="budget">
+              <option value="20">20 fps</option>
+              <option value="30">30 fps</option>
+              <option value="60" selected>60 fps</option>
+              <option value="120">120 fps</option>
+            </select>
+          </div>
+          <p id="margin" role="status"></p>
           <p id="visible" aria-live="polite"></p>
           <div class="rule"></div>
           <small>Hardware</small>

@@ -10,6 +10,10 @@ const buttons = [...$('presets').children];
 function choose(count) {
   const record = report.find((r) => r.count === count);
   buttons.forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.count === count)));
+  const budget = 1000 / Number($('budget').value);
+  const gap = ms => Math.abs(ms - budget).toFixed(2) + ' ms ' + (ms > budget ? 'over' : 'under');
+  $('margin').textContent = budget.toFixed(2) + ' ms budget · CPU ' + gap(record.cpu) +
+    ' · Compute ' + gap(record.gpu) + '. Based on editor means.';
   $('metrics').replaceChildren();
   for (const [label, key] of [
     ['CPU Burst', 'cpu'],
@@ -53,4 +57,5 @@ $('download').onclick = () => {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
 buttons.forEach((b) => (b.onclick = () => choose(+b.dataset.count)));
+$('budget').onchange = () => choose(Number($('presets').querySelector('[aria-pressed="true"]').dataset.count));
 choose(100000);
