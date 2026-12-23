@@ -6,6 +6,8 @@
     <title>Blackhole | Michael Rusinek</title>
     <meta name="description" content="Unity 6 / URP · Performance notebook" />
     <link rel="stylesheet" href="style.css?v=2" />
+    <link rel="stylesheet" href="cloud.css">
+    <script defer src="cloud.js"></script>
     <script defer src="viewer.js?v=2"></script>
   </head>
   <body>
@@ -76,6 +78,22 @@
           <button type="button" id="download">Download all six runs as CSV ↓</button>
         </section>
       </div>
+      <section class="panel" id="cloud">
+        <small>STELLAR DISRUPTION / 4,096 PARTICLES</small>
+        <h2>How long does the star hold together?</h2>
+        <p>Compare the same encounter with and without fluid forces. Each point samples 60 simulation steps, independent of video playback.</p>
+        <div class="pair"><div>Ballistic <strong></strong><span></span></div><div>SPH fluid <strong></strong><span></span></div></div>
+        <label for="epoch">Particles outside the sink <output for="epoch"></output></label>
+        <svg viewBox="0 0 650 140" preserveAspectRatio="none" aria-label="Active particles from 0 to 4096 over 14 seconds" role="img">
+          <path d="M0 5H650M0 70H650M0 135H650" stroke="#313943"/>
+          <polyline stroke="#ffca81"/><polyline stroke="#62e2ec"/>
+          <line y1="0" y2="140" stroke="white" stroke-dasharray="4 4"/>
+        </svg>
+        <input id="epoch" type="range" min="1" max="14" value="8">
+        <div class="ends"><span>1 s</span><span>14 s</span></div>
+        <p aria-live="polite"></p>
+        <details><summary>How to read this experiment</summary><p>RMS radius measures the spread of surviving particles around their centre in simulation units. Particles crossing the numerical sink leave the sample, so a smaller radius can also reflect losses. SPH adds pressure, viscosity and softened self gravity together. This comparison cannot isolate pressure alone.</p><a href="cloud.csv" download>Download the 28 observations ↓</a></details>
+      </section>
       <div class="row even spaced">
         <h2>Where the timer starts and stops</h2>
         <a

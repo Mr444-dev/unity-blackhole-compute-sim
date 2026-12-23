@@ -2,7 +2,7 @@
 
 ![Schwarzschild disk and stellar cloud](docs/stellar.jpg)
 
-[1080p film](https://github.com/Mr444-dev/unity-blackhole-compute-sim/releases/download/stellar-2/Schwarzschild-SPH-1080p.mp4) · [Interactive notebook](https://portfolio.michaelrusinek.workers.dev/demos/blackhole-simulation/) · [Raw timings](docs/fluid.csv) · [Cloud snapshots](docs/cloud.csv)
+[1080p film](https://github.com/Mr444-dev/unity-blackhole-compute-sim/releases/download/stellar-2/Schwarzschild-SPH-1080p.mp4) · [Interactive notebook](https://portfolio.michaelrusinek.workers.dev/demos/blackhole-simulation/) · [Compare both runs](https://portfolio.michaelrusinek.workers.dev/demos/blackhole-simulation/#cloud) · [Raw timings](docs/fluid.csv) · [Cloud snapshots](docs/cloud.csv)
 
 Why does the far side of a flat disk appear above the black hole? The camera receives light from rays that bend through the disk plane before reaching the observer. The blue object in the film is a density field rebuilt from 4,096 stellar particles each frame.
 
