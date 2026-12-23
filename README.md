@@ -1,5 +1,11 @@
 # Unity Black Hole Compute Simulation
 
+**[Launch Orbit Lab](https://portfolio.michaelrusinek.workers.dev/demos/blackhole-simulation/orbit)** · [Browser implementation](demo/orbit.js) · [Unity force law](Assets/Scripts/Blackhole/Core/RelativisticGravityMath.cs)
+
+Start at 107% of Newtonian circular speed, then try 95%. The amber path plunges while the cyan particle keeps orbiting. Both start eight Schwarzschild radii from the centre. The experiment uses velocity Verlet in a plane. Run the boundary search at two step sizes and export the selected trajectories to CSV. The browser uses double precision and a separate numerical cutoff at 1.05 radii. These results describe the simplified model, not GPU performance or a relativistic geodesic.
+
+![Orbit comparison](docs/orbit.jpg)
+
 Watch a recorded tidal disruption flare, then compare frame times across 10,000, 100,000 and 250,000 particles. In the 100,000 particle capture the editor frame took 35.429 ms on the CPU path and 44.746 ms on the compute path.
 
 ![Particle disk in a Unity 6 simulation](docs/interactive-preview.jpg)

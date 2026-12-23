@@ -174,3 +174,5 @@ LightingData.asset     binary
 /docs/interactive-preview.jpg -filter -diff -merge -text
 /demo/disk.mp4 -filter -diff -merge -text
 /demo/disk.webp -filter -diff -merge -text
+
+docs/orbit.jpg -filter -diff -merge -text

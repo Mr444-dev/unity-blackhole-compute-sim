@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>Capture boundary · Blackhole</title
+  ><link rel="stylesheet" href="orbit.css" />
+  <script defer src="orbit.js"></script>
+  <main>
+    <nav>
+      <b>◉ &nbsp; BLACKHOLE &nbsp; / &nbsp; ORBIT LAB</b
+      ><a href="index.html">Unity benchmarks ↗</a>
+    </nav>
+    <h1>Where does an orbit break?</h1>
+    <p>
+      Launch two particles from the same point. Only the law of gravity changes.
+    </p>
+    <div class="layout">
+      <section>
+        <canvas
+          width="900"
+          height="900"
+          aria-label="Top down orbit paths. Cyan for Newton, amber for Paczyński–Wiita. Dotted circle at three Schwarzschild radii."
+        ></canvas>
+        <footer>
+          TOP VIEW &nbsp; / &nbsp; Dotted circle = 3 Rₛ &nbsp; / &nbsp; Centre =
+          1 Rₛ
+        </footer>
+      </section>
+      <aside>
+        <small>01 &nbsp; / &nbsp; LAUNCH SPEED</small>
+        <h2 id="speed"></h2>
+        <label
+          >Relative to Newtonian circular speed<input
+            type="range"
+            min="85"
+            max="115"
+            step="0.01"
+            value="107"
+            id="v"
+        /></label>
+        <div id="presets">
+          <button value="95">Plunge</button
+          ><button value="107">Precession</button
+          ><button value="114">Near circle</button>
+        </div>
+        <hr />
+        <small>02 &nbsp; / &nbsp; CLOSEST APPROACH</small>
+        <h3>● &nbsp; Newton</h3>
+        <output id="newton"></output>
+        <h3>● &nbsp; Paczyński–Wiita</h3>
+        <output id="pw"></output>
+        <p id="result"></p>
+        <button id="play">Pause</button> <button id="restart">Restart</button
+        ><button id="csv">Export CSV</button>
+      </aside>
+    </div>
+    <article>
+      <small>03 &nbsp; / &nbsp; CONVERGENCE</small>
+      <h2>Find the capture boundary</h2>
+      <p>
+        Bisect the launch range 13 times at each time step. Compare the last
+        captured speed with the first surviving speed over 600 time units. The
+        search assumes a single transition within this range.
+      </p>
+      <button id="scan">Find boundary</button>
+      <output id="bounds" aria-live="polite"></output>
+    </article>
+    <details>
+      <summary>Model, numerical error and limits</summary>
+      <p>
+        GM = Rₛ = 1. Both particles start at (8, 0) with tangential velocity v /
+        √8, where v is the slider fraction. The inward acceleration is 1/r² for
+        Newton and 1/(r − 1)² for the disk model. Velocity Verlet advances 0.02
+        time units per step for 600 units. Paths show the full prediction. The
+        dots replay it.
+      </p>
+      <p>
+        Integration stops at 1.05 Rₛ to avoid the singularity. Capture is a
+        numerical cutoff. The dotted ring marks the innermost stable circular
+        orbit in the disk model. This planar browser experiment omits disk
+        interactions, light bending and spacetime evolution. It reproduces the
+        force law used in the Unity project outside the softened region.
+      </p>
+      <output id="error"></output>
+    </details>
+  </main>
+</html>
+
