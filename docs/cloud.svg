@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="418" viewBox="0 0 1000 418" font-family="Segoe UI, sans-serif" font-size="16" fill="#dbe4f3"><title>Measured stellar cloud evolution over 840 steps</title><rect width="1000" height="418" rx="18" fill="#0c121e"/>
+<text x="35" y="47" font-size="26" fill="white">Stellar cloud  /  4,096 particles</text>
+<text x="680" y="45" font-size="18" fill="#ffb363">●  Ballistic</text>
+<text x="850" y="45" font-size="18" fill="#69d6ff">●  SPH</text>
+<text x="84" y="99" font-size="18" fill="white">RMS radius in world units</text>
+<text x="32" y="140" font-size="16" fill="#b6c4df">1.4</text>
+<path d="M84 135h370" stroke="#28354b"/>
+<text x="32" y="192" font-size="16" fill="#b6c4df">1.05</text>
+<path d="M84 187h370" stroke="#28354b"/>
+<text x="32" y="244" font-size="16" fill="#b6c4df">0.7</text>
+<path d="M84 239h370" stroke="#28354b"/>
+<text x="32" y="296" font-size="16" fill="#b6c4df">0.35</text>
+<path d="M84 291h370" stroke="#28354b"/>
+<text x="32" y="348" font-size="16" fill="#b6c4df">0</text>
+<path d="M84 343h370" stroke="#28354b"/>
+<text x="74.0" y="373" font-size="16" fill="#b6c4df">60</text>
+<text x="159.3846153846154" y="373" font-size="16" fill="#b6c4df">240</text>
+<text x="273.2307692307692" y="373" font-size="16" fill="#b6c4df">480</text>
+<text x="358.61538461538464" y="373" font-size="16" fill="#b6c4df">660</text>
+<text x="444.0" y="373" font-size="16" fill="#b6c4df">840</text>
+<text x="244" y="401" font-size="16" fill="#b6c4df">Step</text>
+<circle cx="84.0" cy="278.9" r="3.5" fill="#ffb363"/>
+<circle cx="112.5" cy="271.7" r="3.5" fill="#ffb363"/>
+<circle cx="140.9" cy="263.0" r="3.5" fill="#ffb363"/>
+<circle cx="169.4" cy="252.9" r="3.5" fill="#ffb363"/>
+<circle cx="197.8" cy="241.4" r="3.5" fill="#ffb363"/>
+<circle cx="226.3" cy="228.2" r="3.5" fill="#ffb363"/>
+<circle cx="254.8" cy="212.5" r="3.5" fill="#ffb363"/>
+<circle cx="283.2" cy="193.3" r="3.5" fill="#ffb363"/>
+<circle cx="311.7" cy="167.1" r="3.5" fill="#ffb363"/>
+<circle cx="340.2" cy="151.6" r="3.5" fill="#ffb363"/>
+<circle cx="368.6" cy="154.0" r="3.5" fill="#ffb363"/>
+<circle cx="397.1" cy="163.7" r="3.5" fill="#ffb363"/>
+<circle cx="425.5" cy="175.0" r="3.5" fill="#ffb363"/>
+<circle cx="454.0" cy="189.1" r="3.5" fill="#ffb363"/>
+<polyline points="84.0,278.9 112.5,271.7 140.9,263.0 169.4,252.9 197.8,241.4 226.3,228.2 254.8,212.5 283.2,193.3 311.7,167.1 340.2,151.6 368.6,154.0 397.1,163.7 425.5,175.0 454.0,189.1" fill="none" stroke="#ffb363" stroke-width="2.5"/>
+<circle cx="84.0" cy="279.8" r="3.5" fill="#69d6ff"/>
+<circle cx="112.5" cy="275.3" r="3.5" fill="#69d6ff"/>
+<circle cx="140.9" cy="270.8" r="3.5" fill="#69d6ff"/>
+<circle cx="169.4" cy="265.5" r="3.5" fill="#69d6ff"/>
+<circle cx="197.8" cy="258.0" r="3.5" fill="#69d6ff"/>
+<circle cx="226.3" cy="247.8" r="3.5" fill="#69d6ff"/>
+<circle cx="254.8" cy="235.6" r="3.5" fill="#69d6ff"/>
+<circle cx="283.2" cy="221.6" r="3.5" fill="#69d6ff"/>
+<circle cx="311.7" cy="203.8" r="3.5" fill="#69d6ff"/>
+<circle cx="340.2" cy="180.9" r="3.5" fill="#69d6ff"/>
+<circle cx="368.6" cy="182.9" r="3.5" fill="#69d6ff"/>
+<circle cx="397.1" cy="193.4" r="3.5" fill="#69d6ff"/>
+<circle cx="425.5" cy="210.6" r="3.5" fill="#69d6ff"/>
+<circle cx="454.0" cy="229.8" r="3.5" fill="#69d6ff"/>
+<polyline points="84.0,279.8 112.5,275.3 140.9,270.8 169.4,265.5 197.8,258.0 226.3,247.8 254.8,235.6 283.2,221.6 311.7,203.8 340.2,180.9 368.6,182.9 397.1,193.4 425.5,210.6 454.0,229.8" fill="none" stroke="#69d6ff" stroke-width="2.5"/>
+<text x="562" y="99" font-size="18" fill="white">Surviving particles</text>
+<text x="510" y="140" font-size="16" fill="#b6c4df">4096</text>
+<path d="M562 135h370" stroke="#28354b"/>
+<text x="510" y="192" font-size="16" fill="#b6c4df">3072</text>
+<path d="M562 187h370" stroke="#28354b"/>
+<text x="510" y="244" font-size="16" fill="#b6c4df">2048</text>
+<path d="M562 239h370" stroke="#28354b"/>
+<text x="510" y="296" font-size="16" fill="#b6c4df">1024</text>
+<path d="M562 291h370" stroke="#28354b"/>
+<text x="510" y="348" font-size="16" fill="#b6c4df">0</text>
+<path d="M562 343h370" stroke="#28354b"/>
+<text x="552.0" y="373" font-size="16" fill="#b6c4df">60</text>
+<text x="637.3846153846154" y="373" font-size="16" fill="#b6c4df">240</text>
+<text x="751.2307692307693" y="373" font-size="16" fill="#b6c4df">480</text>
+<text x="836.6153846153846" y="373" font-size="16" fill="#b6c4df">660</text>
+<text x="922.0" y="373" font-size="16" fill="#b6c4df">840</text>
+<text x="722" y="401" font-size="16" fill="#b6c4df">Step</text>
+<circle cx="562.0" cy="135.0" r="3.5" fill="#ffb363"/>
+<circle cx="590.5" cy="135.0" r="3.5" fill="#ffb363"/>
+<circle cx="618.9" cy="135.0" r="3.5" fill="#ffb363"/>
+<circle cx="647.4" cy="135.0" r="3.5" fill="#ffb363"/>
+<circle cx="675.8" cy="135.0" r="3.5" fill="#ffb363"/>
+<circle cx="704.3" cy="135.0" r="3.5" fill="#ffb363"/>
+<circle cx="732.8" cy="135.0" r="3.5" fill="#ffb363"/>
+<circle cx="761.2" cy="135.0" r="3.5" fill="#ffb363"/>
+<circle cx="789.7" cy="135.0" r="3.5" fill="#ffb363"/>
+<circle cx="818.2" cy="146.3" r="3.5" fill="#ffb363"/>
+<circle cx="846.6" cy="175.0" r="3.5" fill="#ffb363"/>
+<circle cx="875.1" cy="210.9" r="3.5" fill="#ffb363"/>
+<circle cx="903.5" cy="244.2" r="3.5" fill="#ffb363"/>
+<circle cx="932.0" cy="274.8" r="3.5" fill="#ffb363"/>
+<polyline points="562.0,135.0 590.5,135.0 618.9,135.0 647.4,135.0 675.8,135.0 704.3,135.0 732.8,135.0 761.2,135.0 789.7,135.0 818.2,146.3 846.6,175.0 875.1,210.9 903.5,244.2 932.0,274.8" fill="none" stroke="#ffb363" stroke-width="2.5"/>
+<circle cx="562.0" cy="135.0" r="3.5" fill="#69d6ff"/>
+<circle cx="590.5" cy="135.0" r="3.5" fill="#69d6ff"/>
+<circle cx="618.9" cy="135.0" r="3.5" fill="#69d6ff"/>
+<circle cx="647.4" cy="135.0" r="3.5" fill="#69d6ff"/>
+<circle cx="675.8" cy="135.0" r="3.5" fill="#69d6ff"/>
+<circle cx="704.3" cy="135.0" r="3.5" fill="#69d6ff"/>
+<circle cx="732.8" cy="135.0" r="3.5" fill="#69d6ff"/>
+<circle cx="761.2" cy="135.0" r="3.5" fill="#69d6ff"/>
+<circle cx="789.7" cy="135.0" r="3.5" fill="#69d6ff"/>
+<circle cx="818.2" cy="137.4" r="3.5" fill="#69d6ff"/>
+<circle cx="846.6" cy="163.1" r="3.5" fill="#69d6ff"/>
+<circle cx="875.1" cy="202.5" r="3.5" fill="#69d6ff"/>
+<circle cx="903.5" cy="246.4" r="3.5" fill="#69d6ff"/>
+<circle cx="932.0" cy="285.8" r="3.5" fill="#69d6ff"/>
+<polyline points="562.0,135.0 590.5,135.0 618.9,135.0 647.4,135.0 675.8,135.0 704.3,135.0 732.8,135.0 761.2,135.0 789.7,135.0 818.2,137.4 846.6,163.1 875.1,202.5 903.5,246.4 932.0,285.8" fill="none" stroke="#69d6ff" stroke-width="2.5"/>
+</svg>

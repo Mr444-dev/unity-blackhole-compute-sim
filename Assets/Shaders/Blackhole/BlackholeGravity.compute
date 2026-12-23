@@ -1,3 +1,9 @@
+#pragma kernel Density
+#pragma kernel Forces
+#pragma kernel Kick
+#pragma kernel ClearVolume
+#pragma kernel Deposit
+#pragma kernel ResolveVolume
 #pragma kernel ResetIndirectArgs
 #pragma kernel IntegrateAndCull
 #pragma target 5.0
@@ -122,6 +128,8 @@ void IntegrateAndCull(uint3 dispatchId : SV_DispatchThreadID)
         particle.flagsAndSeed |= 0x40000000u;
         uint ignored;
         InterlockedAdd(_TdeCaptureCounter[0], 1u, ignored);
+        // Absorb at the stellar sink before the next step approaches the pole.
+        RecycleParticle(id, particle);
     }
 
     if (!all(isfinite(particle.position)) || !all(isfinite(particle.velocity)) || dot(particle.position, particle.position) <= _Rs * _Rs)
@@ -135,3 +143,99 @@ void IntegrateAndCull(uint3 dispatchId : SV_DispatchThreadID)
         _VisibleIndices[visibleIndex] = id;
     }
 }
+
+// Equal-mass weakly compressible SPH. The tail has exactly 4096 slots.
+// Four 128-thread tiles per 512 neighbours keep global reads coalesced.
+uint _StarStart;
+float _FluidStep;
+RWStructuredBuffer<float> _Density;
+RWStructuredBuffer<float4> _Force;
+RWStructuredBuffer<uint> _Cells;
+RWTexture3D<float> _Field;
+groupshared float4 positions[128];
+groupshared float4 velocities[128];
+static const float H = 0.14;
+static const float Mass = 1.0 / 4096;
+float4 Source(uint slot)
+{
+    Particle p = _Particles[_StarStart + slot];
+    return float4(p.position, (p.flagsAndSeed & 0x80000000u) ? 1.0 : 0.0);
+}
+[numthreads(128,1,1)]
+void Density(uint id:SV_DispatchThreadID, uint lane:SV_GroupIndex)
+{
+    float4 a = Source(id);
+    float rho = 0;
+    for(uint first=0;first<4096;first+=128)
+    {
+        positions[lane] = Source(first+lane);
+        GroupMemoryBarrierWithGroupSync();
+        [loop] for(uint j=0;j<128;j++)
+        {
+            float3 d = a.xyz - positions[j].xyz;
+            float w = saturate(1 - dot(d,d)/(H*H));
+            rho += positions[j].w*w*w*w;
+        }
+        GroupMemoryBarrierWithGroupSync();
+    }
+    _Density[id] = max(0.05, rho*Mass*315/(64*3.14159265*H*H*H));
+}
+float pressure(float rho) { return 0.013 * max(0, rho-1.8)/(rho*rho); }
+[numthreads(128,1,1)]
+void Forces(uint id:SV_DispatchThreadID, uint lane:SV_GroupIndex)
+{
+    float4 a = Source(id);
+    float3 v = _Particles[_StarStart+id].velocity;
+    float rho = _Density[id];
+    float3 acc = 0;
+    for(uint first=0;first<4096;first+=128)
+    {
+        uint k=first+lane;
+        positions[lane]=Source(k);
+        velocities[lane]=float4(_Particles[_StarStart+k].velocity,_Density[k]);
+        GroupMemoryBarrierWithGroupSync();
+        [loop] for(uint j=0;j<128;j++)
+        {
+            float3 d=a.xyz-positions[j].xyz;
+            float rr=dot(d,d);
+            float inv=rsqrt(rr+0.0064);
+            acc -= positions[j].w*0.006*Mass*d*inv*inv*inv;
+            if(rr<H*H && rr>1e-10 && positions[j].w>0)
+            {
+                float r=sqrt(rr), w=H-r, other=velocities[j].w;
+                float kernel=Mass*45/(3.14159265*H*H*H*H*H*H);
+                acc += kernel*w*((pressure(rho)+pressure(other))*w*d/r
+                    +0.00065*(velocities[j].xyz-v)/(rho*other));
+            }
+        }
+        GroupMemoryBarrierWithGroupSync();
+    }
+    _Force[id]=float4(a.w*acc,0);
+}
+[numthreads(128,1,1)]
+void Kick(uint id:SV_DispatchThreadID)
+{
+    uint k=_StarStart+id;
+    Particle p=_Particles[k];
+    p.velocity += _FluidStep*_Force[id].xyz;
+    _Particles[k]=p;
+}
+uint Cell(uint3 c){return c.x+128*(c.y+32*c.z);}
+[numthreads(8,4,8)]
+void ClearVolume(uint3 c:SV_DispatchThreadID){_Cells[Cell(c)]=0;}
+[numthreads(128,1,1)]
+void Deposit(uint id:SV_DispatchThreadID)
+{
+    float4 p=Source(id);
+    if(p.w==0)return;
+    float3 grid=p.xyz*6.4+float3(64,16,64)-0.5;
+    int3 centre=int3(round(grid));
+    for(int z=-1;z<=1;z++)for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+        int3 c=centre+int3(x,y,z);
+        if(any(c<0)||any(c>=int3(128,32,128)))continue;
+        float3 d=c-grid;
+        InterlockedAdd(_Cells[Cell(c)],(uint)(4096*exp(-2.2*dot(d,d))));
+    }
+}
+[numthreads(8,4,8)]
+void ResolveVolume(uint3 c:SV_DispatchThreadID){_Field[c]=_Cells[Cell(c)]/4096.0;}

@@ -1,12 +1,69 @@
-# Unity Black Hole Compute Simulation
+# Schwarzschild light paths and tidal disruption in Unity 6
 
-A stellar cloud replaces 4,096 of the 100,000 disk particles. How closely do the GPU and CPU agree on the motion, and what happens to the frame budget when the simulation moves to compute?
+![Schwarzschild disk and stellar cloud](docs/stellar.jpg)
 
-[Watch the Unity player capture](https://portfolio.michaelrusinek.workers.dev/media/blackhole-simulation.mp4) · [Download raw timings](docs/player.csv)
+[1080p film](https://github.com/Mr444-dev/unity-blackhole-compute-sim/releases/download/stellar-2/Schwarzschild-SPH-1080p.mp4) · [Interactive notebook](https://portfolio.michaelrusinek.workers.dev/demos/blackhole-simulation/) · [Raw timings](docs/fluid.csv) · [Cloud snapshots](docs/cloud.csv)
 
-![Stellar disruption in the standalone player](docs/player.jpg)
+Why does the far side of a flat disk appear above the black hole? The camera receives light from rays that bend through the disk plane before reaching the observer. The blue object in the film is a density field rebuilt from 4,096 stellar particles each frame.
 
-[Download the annotated 1080p trailer](https://github.com/Mr444-dev/unity-blackhole-compute-sim/releases/download/orbit-lab-1/Orbit-Lab-1080p.mp4) · [Verification record](docs/verification.txt)
+## How much does fluid motion cost?
+
+I fired the same 4,096 particles through the disk four times. In the control runs each particle responds to the central force. In the other two, neighbours also exchange momentum through pressure and viscosity, and the cloud attracts itself. Both modes use the same ray tracer and density grid.
+
+| Mode | Valid GPU frames | Median | p95 | p99 |
+|:--|--:|--:|--:|--:|
+| Ballistic | 1600 | 8.162 ms | 8.319 ms | 9.198 ms |
+| SPH | 1600 | 8.147 ms | 8.252 ms | 8.868 ms |
+
+The median difference was -0.015 ms per frame on a GTX 1660 SUPER at 1920 × 1080 with Direct3D 12. This measures the whole rendered frame, including changes in visible density. It cannot isolate one compute dispatch. The difference is smaller than the variation between repeats. Median frame intervals in block order were 8.391, 8.924, 8.970 and 8.506 ms. Both fluid blocks took longer between frames.
+
+I used Unity 6000.7.0f1 on Windows with 100,000 particles. Each block contains 840 fixed steps of 1/60. The order was off, on, on, off. I kept steps 30 through 829 and excluded missing or repeated GPU readings. Percentiles use nearest rank. Another Unity process was open. No film encoding or synchronous particle readback ran in the timing loop.
+
+In a separate readback run at step 480, the root mean square distance from the active cloud centre was 1.008 world units without SPH and 0.817 with SPH. The radius combines stretching and lateral spread. It is not a measure of stellar mass loss.
+
+![Cloud radius and surviving particle count over 840 steps](docs/cloud.svg)
+
+The curves cross in the right panel. At step 660 the fluid retained 3,542 particles versus 3,309 for the control. By step 840 only 1,127 fluid particles remained versus 1,344 in the control. A more compact cloud at step 480 did not predict the final survival order in this run.
+
+## How light reaches the camera
+
+For each pixel I trace a ray backwards from a static observer. In units of the Schwarzschild radius the radial equation is `u'' = 1.5 u² − u`, where `u = Rs / r`. Fourth order Runge–Kutta advances the ray in its orbital plane. A ray can hit the thin disk more than once, enter the horizon or escape to the sky. The renderer integrates the blue cloud along each path. The bright arc above the shadow is a view of the far disk.
+
+The tracer has a 320 step budget. Disk emission uses a procedural temperature profile with gravitational and orbital frequency shifts. A small raster contribution preserves particle grain and the polar flare. The flare is an authored response to a crossing at 1.5 Rs. It is not a prediction of jet physics.
+
+## Where the model stops
+
+The light paths assume a nonrotating black hole. The gas uses a Paczyński–Wiita central force, fixed smoothing length SPH and softened Newtonian self gravity. This is a hybrid visualization. It omits relativistic fluid dynamics, magnetic fields, gas energy evolution, light travel delays and scattering. The stellar volume covers a finite region and updates for 24 simulation time units after launch. The desktop compute path is required for SPH.
+
+## Reproduce the experiment
+
+Build with **Tools > Blackhole > Build Windows capture player**. Run in a writable folder with a visible graphics surface. The two measurements and the film are separate processes. The interactive player exposes Lens, Doppler, SPH and Launch Star. SPH is available on the desktop compute path.
+
+```powershell
+.\Orbit.exe -orbitFluid -force-d3d12 -screen-fullscreen 0 -screen-width 1920 -screen-height 1080
+.\Orbit.exe -orbitInspect -force-d3d12 -screen-fullscreen 0 -screen-width 1920 -screen-height 1080
+.\Orbit.exe -orbitFilm -force-d3d12 -screen-fullscreen 0 -screen-width 1920 -screen-height 1080
+```
+
+The timing run produces fluid.csv. The inspection run reads the stellar buffer every 60 steps and writes cloud.csv. Film mode uses a moving camera at 24 simulation steps per second. It is an illustration of the effect, not a frame-for-frame replay of the experiments.
+
+### Numerical checks
+
+* [Ray reference](docs/check_rays.py) checks 322 impact parameters with each of two step schedules, including the two sides of the Schwarzschild critical impact parameter 3√3/2. This is a double precision reference, not a GPU pixel comparison.
+* [Fluid report](docs/fluid_report.py) checks block order and timing values. Run both Python scripts from the checkout with Python 3.
+* At the potential pole, the earlier integrator could accelerate particles through the sink and fling them far beyond the disk. The revised CPU and GPU paths remove stellar particles on crossing 1.5 Schwarzschild radii. The sink is a numerical boundary outside the event horizon. A regression test checks the CPU flags and recycling. The inspection run checks the velocity of surviving particles at each snapshot.
+
+### Implementation
+
+The [fragment shader](Assets/Shaders/Blackhole/BlackholeLensing.shader) uses the local screen direction of a centred, unrolled perspective camera. The demo assumes a hole at the origin and a disk in the XZ plane. Photon paths use the Schwarzschild orbit equation. See [Bruneton, section 3](https://ebruneton.github.io/black_hole_shader/paper.pdf) for the derivation. This implementation marches rays directly instead of using deflection lookup tables.
+
+The [compute kernels](Assets/Shaders/Blackhole/BlackholeGravity.compute) read 128 neighbours per shared memory tile. Density uses a poly6 kernel. The symmetric pressure term uses a spiky gradient with compression only, plus viscosity and softened pair gravity. [Kernel reference](https://www.cs.cornell.edu/~bindel/class/cs5220-s14/sphderivation.pdf). Each star has 4,096 equal mass samples, total normalized mass one, smoothing radius 0.14 and rest density 1.8. The pressure coefficient is 0.013, viscosity coefficient 0.00065 and effective self gravity 0.006 with softening length 0.08. These values tune the illustration, not a measured star.
+
+[StellarFluid](Assets/Scripts/Blackhole/Systems/StellarFluid.cs) separates force calculation and velocity updates to avoid reading partially updated neighbours. A Gaussian splat deposits integer weights in a 128 × 32 × 128 volume. The shader samples a floating point copy. Display density is distinct from the pressure solver density. Gas outside the volume is clipped. All pairs cost O(N²). The 4,096 slot limit is deliberate.
+
+## Archive · Original raster player
+
+All measurements below this point describe earlier versions. The current film and timing table are above.
 
 ## Do both integrators agree?
 
@@ -14,7 +71,7 @@ The [comparison harness](Assets/Editor/OrbitParity.cs) initializes 256 circular 
 
 Run **Tools > Blackhole > Compare CPU and GPU trajectories**. The comparison deliberately excludes recycling, culling correctness and image quality.
 
-## Windows player at 1080p
+## Previous Windows player at 1080p
 
 One run on a GTX 1660 SUPER with Direct3D 12, Unity 6000.7.0f1 and 100,000 particles. Both paths render on the GPU. The first integrates with CPU jobs, uses synchronous CPU culling for the benchmark and uploads the buffer. The second runs integration and culling in compute.
 
@@ -62,7 +119,7 @@ From the repository root, run `python -m http.server 8000 --bind 127.0.0.1 --dir
 
 A Unity 6 URP prototype for a GPU-driven black-hole accretion disk. The project combines deterministic particle populations, Paczynski-Wiita gravity, a Burst CPU backend, GPU compute integration and culling, velocity-stretched HDR billboards, and a stylized RenderGraph lensing pass.
 
-**Original editor setup:** Unity 6000.6.3f1 with URP 17.6.0. The default scene uses the GPU Compute backend and 100,000 particles. All five EditMode checks pass. The six-case benchmark below was captured in the Unity Editor on the listed Windows/DX12 hardware.
+**Original editor setup:** Unity 6000.6.3f1 with URP 17.6.0. The default scene uses the GPU Compute backend and 100,000 particles. Five EditMode checks passed in that version. The six-case benchmark below was captured in the Unity Editor on the listed Windows/DX12 hardware.
 
 ## Portfolio capture
 
@@ -87,7 +144,7 @@ The PNG is a 1920 x 1080 capture of the camera output with the telemetry panel c
 
 The demo camera sits at `(0, 3.2, -18.5)` with a 42-degree field of view. The configured Schwarzschild radius is `0.65`, the ISCO is `3 r_s = 1.95`, the outer disk radius is `11`, and the disk half-thickness is `0.10`. Particle radii are biased toward the hot inner disk with a power-law sample.
 
-The procedural disk shader aligns each soft billboard with projected particle velocity, stretches it with speed, and applies gravitational redshift, Lorentz time dilation, and relativistic Doppler beaming to the emitted blackbody color. The dynamic mesh fallback uses a separate shader. The Doppler switch is specific to the procedural path. The renderer feature adds screen-space gravitational bending, a dark shadow mask, and photon-ring glow. A procedural starfield skybox provides contrast. The global URP Volume uses Bloom (`threshold 0.9`, `intensity 1.25`, `scatter 0.68`) and ACES tonemapping. Lensing is a stylized screen-space effect rather than a full general-relativistic ray tracer.
+The procedural disk shader aligns each soft billboard with projected particle velocity, stretches it with speed, and applies gravitational redshift, Lorentz time dilation, and relativistic Doppler beaming to the emitted blackbody color. The dynamic mesh fallback uses a separate shader. The Doppler switch is specific to the procedural path. The renderer feature adds screen-space gravitational bending, a dark shadow mask, and photon-ring glow. A procedural starfield skybox provides contrast. The global URP Volume uses Bloom (`threshold 0.9`, `intensity 1.25`, `scatter 0.68`) and ACES tonemapping. That older screen space approximation was replaced by the Schwarzschild integrator in the current release.
 
 During Play Mode, click the disk or press **Space** to launch a 4,096-particle stellar body on a plunging orbit. The particles integrate through the same Paczynski-Wiita potential as the disk and develop a tidal stream; crossing `1.5 r_s` triggers a brief pair of polar jet beams. Launches have a 10-second cooldown. Hold **right mouse** and drag, use **WASD** or arrow keys to orbit, and scroll to zoom. These controls are suppressed during the benchmark and screenshot capture flows.
 
@@ -102,7 +159,7 @@ On WebGL, or when compute and indirect drawing are unavailable, the simulation s
 5. To refresh the portfolio image, choose **Tools > Blackhole > 3. Capture 1080p Portfolio Screenshot**. The Editor waits for 60 warmup frames and writes `docs/screenshots/blackhole-game-view.png`.
 6. To verify and collect measurements, choose **Tools > Blackhole > 2. Run EditMode Checks & Export Benchmark Markdown**. The menu runs the EditMode checks, then the six-case Play Mode benchmark, writes `Blackhole-Benchmark-Results.md` to the repository root, and returns to Edit Mode.
 
-The HUD toggles screen space lensing, Doppler shift on procedural particles and the orbit camera. Adjust the rate slider, then launch a star. The GPU frame timer and CPU submission timer use different clocks. The lens combines a thin lens sky remap with an approximate disk arc. It does not integrate null geodesics.
+The previous HUD toggled screen space lensing, Doppler shift on procedural particles and the orbit camera. Adjust the rate slider, then launch a star. The GPU frame timer and CPU submission timer use different clocks. The lens combines a thin lens sky remap with an approximate disk arc. It does not integrate null geodesics.
 
 ## Measured benchmark
 
@@ -137,7 +194,7 @@ The packed particle layout is 32 bytes: `float3 position`, `float temperature`, 
 
 ## Tests
 
-The EditMode suite contains five checks for particle and indirect-argument layouts, deterministic finite population generation, stable circular orbits, and event-horizon capture. Run them through **Window > General > Test Runner > EditMode**, or use the combined verification and benchmark menu item above.
+The original EditMode suite contained five checks for particle and indirect-argument layouts, deterministic finite population generation, stable circular orbits, and event-horizon capture. Run them through **Window > General > Test Runner > EditMode**, or use the combined verification and benchmark menu item above.
 
 ## Repository map
 

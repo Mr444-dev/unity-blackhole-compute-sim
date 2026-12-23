@@ -94,7 +94,10 @@ namespace OmniTwin.BlackholeSimulation.UI
             GUI.enabled = wasEnabled && tidalDisruption != null && tidalDisruption.CanLaunch;
             if (GUI.Button(new Rect(170,121,142,26), "Launch star", _buttonStyle)) tidalDisruption.LaunchFromHud();
             GUI.enabled = wasEnabled;
-            GUI.Label(new Rect(25,154,288,20), $"Captures  {simulation.TdeCaptureSequence}    /    Right drag to orbit", _textStyle);
+            if (simulation.Backend == SimulationBackend.GPUCompute &&
+                GUI.Button(new Rect(25,152,136,24), simulation.Hydrodynamics ? "SPH   ON" : "SPH   OFF", _buttonStyle))
+                simulation.Hydrodynamics = !simulation.Hydrodynamics;
+            GUI.Label(new Rect(170,154,142,20), $"Captures  {simulation.TdeCaptureSequence}", _textStyle);
         }
 
         #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
@@ -102,7 +105,9 @@ namespace OmniTwin.BlackholeSimulation.UI
         {
             var args = System.Environment.GetCommandLineArgs();
             bool film = System.Array.IndexOf(args, "-orbitFilm") >= 0;
-            if (!film && System.Array.IndexOf(args, "-orbitMeasure") < 0) yield break;
+            bool probe = System.Array.IndexOf(args, "-orbitInspect") >= 0;
+            bool trial = System.Array.IndexOf(args, "-orbitFluid") >= 0;
+            if (!probe && !trial && !film && System.Array.IndexOf(args, "-orbitMeasure") < 0) yield break;
             recording = true;
             BlackholeInteractionState.DeterministicMode = true;
             Debug.Log($"Orbit capture: {Application.unityVersion}, {SystemInfo.graphicsDeviceName}, {SystemInfo.graphicsDeviceType}, {Screen.width} x {Screen.height}");
@@ -111,7 +116,68 @@ namespace OmniTwin.BlackholeSimulation.UI
             Application.targetFrameRate = -1;
             var end = new WaitForEndOfFrame();
             for (int i=0; i<100; i++) yield return end;
-            if (film)
+            if (probe)
+            {
+                // Intentionally synchronous readback, isolated from the timing run.
+                simulation.FixedOrbitStep = true;
+                var cloud = new Particle[4096];
+                var report = new System.Text.StringBuilder("sph,step,active,rms_radius,max_speed\n");
+                foreach (bool fluid in new[]{ false, true })
+                {
+                    simulation.ConfigureForBenchmark(SimulationBackend.GPUCompute, 100000);
+                    simulation.Hydrodynamics = fluid;
+                    if (!simulation.TryInjectTdeStar(new Vector3(7,0,-3), 1847)) { Application.Quit(5); yield break; }
+                    for (int i=1; i<=840; ++i)
+                    {
+                        yield return end;
+                        if (i%60 != 0) continue;
+                        simulation.ParticleBuffer.GetData(cloud, 0, simulation.ParticleCount-cloud.Length, cloud.Length);
+                        int n=0;
+                        Vector3 mean=Vector3.zero;
+                        double m2=0;
+                        float speed=0;
+                        foreach (var particle in cloud)
+                        {
+                            if ((particle.flagsAndSeed & 0x80000000u)==0) continue;
+                            Vector3 pos=particle.position;
+                            Vector3 vel=particle.velocity;
+                            if (!float.IsFinite(pos.sqrMagnitude+vel.sqrMagnitude)) { Application.Quit(6); yield break; }
+                            Vector3 delta=pos-mean;
+                            mean+=delta/++n;
+                            m2+=Vector3.Dot(delta,pos-mean);
+                            speed=Mathf.Max(speed,vel.magnitude);
+                        }
+                        if (speed > 10f) { Debug.LogError("Stellar sink instability"); Application.Quit(7); yield break; }
+                        double rms=n>0?System.Math.Sqrt(m2/n):0;
+                        report.AppendLine(System.FormattableString.Invariant($"{fluid},{i},{n},{rms:F6},{speed:F6}"));
+                    }
+                }
+                System.IO.File.WriteAllText("cloud.csv",report.ToString());
+            }
+            else if (trial)
+            {
+                simulation.FixedOrbitStep = true;
+                var samples = new System.Text.StringBuilder("fluid,step,gpu_ms,interval_ms\n");
+                foreach (bool fluid in new[]{false,true,true,false})
+                {
+                    simulation.ConfigureForBenchmark(SimulationBackend.GPUCompute, 100000);
+                    simulation.Hydrodynamics = fluid;
+                    for (int i=0; i<45; i++) yield return end;
+                    if (!simulation.TryInjectTdeStar(new Vector3(7,0,-3),1847))
+                    {
+                        Application.Quit(4);
+                        yield break;
+                    }
+                    for (int i=0; i<840; i++)
+                    {
+                        yield return end;
+                        samples.AppendLine(System.FormattableString.Invariant($"{fluid},{i},{gpu:F6},{Time.unscaledDeltaTime*1000:F6}"));
+                    }
+                    Debug.Log($"SPH {fluid}, total horizon events {simulation.TdeCaptureSequence}");
+                }
+                System.IO.File.WriteAllText("fluid.csv", samples.ToString());
+            }
+            else if (film)
             {
                 Time.captureFramerate = 24;
                 SetOrbit(true);

@@ -11,13 +11,14 @@ Shader "OmniTwin/Blackhole/Gravitational Lensing"
             Cull Off
 
             HLSLPROGRAM
+            #pragma target 4.5
             #pragma vertex Vert
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
 
             float4 _BlackholeLensingCenter;   // viewport xy, shadow radius, aspect ratio
-            float4 _BlackholeLensingSettings; // distortion strength, ring intensity
+            float4 _BlackholeLensingSettings; // volume enabled, outer radius, Rs, tan(vertical FOV/2)
 
             float Hash21(float2 p)
             {
@@ -43,51 +44,125 @@ Shader "OmniTwin/Blackhole/Gravitational Lensing"
                 return gradient + starColor * (star * 0.9 + brightStar * 2.5);
             }
 
-            float _LensOff;
+            float _LensOff, _DopplerOff;
+            TEXTURE3D(_StellarField);
+            SAMPLER(sampler_StellarField);
+
+            // Schwarzschild null geodesic in the ray plane, u = Rs / r.
+            // Integrate in polar angle, including the radial turning point.
+            float2 slope(float2 s) { return float2(s.y, s.x*(1.5*s.x-1)); }
+            float2 rk4(float2 s,float h)
+            {
+                float2 a=slope(s), b=slope(s+0.5*h*a);
+                float2 c=slope(s+0.5*h*b), d=slope(s+h*c);
+                return s+(h/6)*(a+2*b+2*c+d);
+            }
+
+            float eddy(float2 p)
+            {
+                float2 i=floor(p), f=frac(p);
+                f=f*f*(3-2*f);
+                return lerp(lerp(Hash21(i),Hash21(i+float2(1,0)),f.x),
+                    lerp(Hash21(i+float2(0,1)),Hash21(i+1),f.x),f.y);
+            }
+
+            float3 emission(float3 hitPos, float rs, float b, float axisY)
+            {
+                float r=length(hitPos)/rs;
+                float phi=atan2(hitPos.z,hitPos.x);
+                float spiral=5*phi + 11*log(r) + _Time.y*6*pow(abs(r/3),-1.5);
+                // Periodic coordinates avoid an azimuth seam.
+                float turn=phi+_Time.y*rsqrt(2*r*r*r)/rs;
+                float2 q=float2(cos(turn),sin(turn));
+                float a=eddy(q*4+r*5);
+                float ripple=eddy(q*12+r*23+a*3);
+                float detail=eddy(q*38+r*85+ripple*4);
+                float bands=0.14+0.55*a*a+0.4*ripple+0.28*detail+0.12*sin(spiral+6*a);
+                float heat=pow(abs(3/r),1.7);
+                float shift=sqrt(max(0.01,1-1.5/r))/
+                    max(0.35,1-(1-_DopplerOff)*axisY*b*rsqrt(2*r*r*r));
+                float3 thermal=lerp(float3(1,.26,.067),float3(1,.88,.64),saturate(heat*shift));
+                return thermal*bands*heat*shift*shift*shift*2.7;
+            }
+
             half4 Frag(Varyings input) : SV_Target
             {
-                float2 uv = input.texcoord;
-                float2 delta = uv - _BlackholeLensingCenter.xy;
-                delta.x *= _BlackholeLensingCenter.w;
-                float radius = length(delta);
-                float shadowRadius = max(_BlackholeLensingCenter.z, 1e-5);
-                float2 direction = delta / max(radius, 1e-5);
-
-                // Inverse thin lens map in screen coordinates. A finite source
-                // footprint avoids a divergent sample at the critical curve.
-                float2 axis = float2(direction.x / _BlackholeLensingCenter.w, direction.y);
-                float r = radius / max(shadowRadius, 1e-5);
-                float bend = _BlackholeLensingSettings.x * (1 - saturate(_LensOff));
-                float2 sampleUv = uv - axis * shadowRadius * bend * 1.65 / max(r, 1.0);
-                // The disk is extended foreground emission. Keep its near side
-                // visible instead of mapping the central occulting mesh twice.
-                float2 edgeDistance = min(uv, 1.0 - uv);
-                float edge = smoothstep(0.0, 0.06, min(edgeDistance.x, edgeDistance.y));
-                float2 diskUv = uv + axis * shadowRadius * bend * 0.62 * edge / max(r, 1.0);
-                half3 background = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, diskUv).rgb;
-
-                // Both samples stay outside the occulting mesh. Blend across the
-                // projected axis so the far image has no central silhouette seam.
-                float arcY = r - 1.44 + 0.38 * abs(direction.x);
-                float arc = exp(-48.0 * arcY * arcY);
-                float dx = shadowRadius * (1.72 + 1.2 * abs(direction.x)) / _BlackholeLensingCenter.w;
-                float2 row = _BlackholeLensingCenter.xy + float2(0, arcY * shadowRadius * 0.85);
-                half3 leftLight = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, row - float2(dx, 0)).rgb;
-                half3 rightLight = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, row + float2(dx, 0)).rgb;
-                half3 farDisk = lerp(leftLight, rightLight, smoothstep(-0.88, 0.88, direction.x));
-                background += farDisk * arc * abs(direction.y) * bend * 0.48;
-                background = 1.0 - exp(-background * 1.18);
-                float luminance = dot(background, float3(0.2126, 0.7152, 0.0722));
-                float backgroundWeight = 1.0 - smoothstep(0.08, 0.4, luminance);
-                background += Starfield(sampleUv) * backgroundWeight * 0.48;
-
-                float shadowMask = smoothstep(shadowRadius * 0.94, shadowRadius * 1.02, radius);
-                float ringDistance = abs(radius - shadowRadius * 1.08);
-                float ring = exp(-ringDistance * ringDistance / max(shadowRadius * shadowRadius * 0.0016, 1e-7));
-                float halo = exp(-ringDistance * ringDistance / max(shadowRadius * shadowRadius * 0.035, 1e-7));
-                float3 photonRing = (float3(1.0, 0.55, 0.25) * ring + float3(0.55, 0.18, 0.045) * halo * 0.28) * _BlackholeLensingSettings.y;
-                return half4(background * shadowMask + photonRing * (1 - saturate(_LensOff)), 1.0);
+                float2 uv=input.texcoord;
+                float3 scene=SAMPLE_TEXTURE2D_X(_BlitTexture,sampler_LinearClamp,uv).rgb;
+                if (_LensOff>0.5 || unity_OrthoParams.w>0.5) return half4(scene,1);
+                float rs=_BlackholeLensingSettings.z;
+                float2 xy=(uv-_BlackholeLensingCenter.xy)*2*_BlackholeLensingSettings.w;
+                xy.x*=_BlackholeLensingCenter.w;
+                // URP's blit UV already carries the target orientation.
+                float3 eye=_WorldSpaceCameraPos;
+                float3 radial=normalize(eye);
+                float3 tangent=normalize(mul((float3x3)UNITY_MATRIX_I_V,float3(xy+1e-8,0)));
+                float u0=rs/length(eye);
+                float cot=rcp(max(length(xy),1e-6));
+                float2 state=float2(u0,u0*sqrt(saturate(1-u0))*cot);
+                float b=rsqrt(state.y*state.y+u0*u0*(1-u0));
+                float axisY=cross(radial,tangent).y;
+                float angle=0, trans=1;
+                float3 light=0, pos=eye;
+                bool volume=_BlackholeLensingSettings.x>0.5;
+                [loop] for(int i=0;i<320;i++)
+                {
+                    float r=rs/max(state.x,1e-6);
+                    // Bound world-space distance near the cloud for volume integration.
+                    float ds=volume && r<11.0 ? 0.135 : 0.95;
+                    // Outside the emitting volume, integrate in angle all the
+                    // way to u=0. A fixed world step never reaches infinity.
+                    float h=state.y<0 && r>max(11.0,_BlackholeLensingSettings.y)
+                        ? 0.075 : min(0.09,ds*b*rs/(r*r));
+                    float2 next=rk4(state,h);
+                    float sn,cs;
+                    sincos(angle+h,sn,cs);
+                    float3 direction=radial*cs+tangent*sn;
+                    if(next.x<=0)
+                    {
+                        float exitAngle=angle+h*state.x/(state.x-next.x);
+                        direction=radial*cos(exitAngle)+tangent*sin(exitAngle);
+                        float2 sky=float2(atan2(direction.z,direction.x)*0.159155+.5,asin(clamp(direction.y,-1,1))*.31831+.5);
+                        light+=trans*Starfield(sky)*.48;
+                        break;
+                    }
+                    if(next.x>=1) break;
+                    float3 endPos=direction*(rs/next.x);
+                    if(volume && abs(pos.y)<2.6 && r<11)
+                    {
+                        float3 coord=(pos+endPos)*float3(.025,.1,.025)+.5;
+                        if(all(coord>0)&&all(coord<1))
+                        {
+                            float rho=SAMPLE_TEXTURE3D_LOD(_StellarField,sampler_StellarField,coord,0).r;
+                            float opacity=1-exp(-rho*length(endPos-pos)*.48);
+                            light+=trans*opacity*lerp(float3(.065,.28,1.3),float3(2.4,3.8,5.2),saturate(.022*rho));
+                            trans*=1-opacity;
+                        }
+                    }
+                    if((pos.y>0)!=(endPos.y>0))
+                    {
+                        float3 hit=lerp(pos,endPos,pos.y/(pos.y-endPos.y));
+                        float distance=length(hit);
+                        if(distance>=3*rs && distance<_BlackholeLensingSettings.y)
+                        {
+                            float edge=smoothstep(3*rs,3.14*rs,distance)*(1-smoothstep(.78,1,distance/_BlackholeLensingSettings.y));
+                            light+=trans*edge*emission(hit,rs,b,axisY);
+                            trans*=1-.8*edge;
+                        }
+                    }
+                    if(trans<.005)break;
+                    angle+=h;
+                    state=next;
+                    pos=endPos;
+                }
+                // A faint raster layer retains the simulated disk grain and authored jet.
+                float jet=saturate(scene.b-scene.r*1.6)*smoothstep(2.6,3,b);
+                light+=float3(.12,.45,1.1)*jet*exp(-abs(xy.x)*90);
+                float grain=saturate(scene.r-scene.b);
+                light+=float3(.035,.02,.009)*grain*smoothstep(2.6,3,b);
+                return half4(light,1);
             }
+
             ENDHLSL
         }
     }

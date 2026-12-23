@@ -25,6 +25,7 @@ namespace OmniTwin.BlackholeSimulation.Core
                 (captured || math.dot(particle.position, particle.position) <= 2.25f * Gravity.SchwarzschildRadius * Gravity.SchwarzschildRadius))
             {
                 particle.flagsAndSeed |= ParticleFlags.TidalCaptureRegistered;
+                captured = true; // Same 1.5 Rs sink as the compute path.
             }
             if (captured)
                 Recycle(ref particle, (uint)index);

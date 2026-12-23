@@ -177,3 +177,4 @@ LightingData.asset     binary
 
 docs/orbit.jpg -filter -diff -merge -text
 /docs/player.jpg -filter -diff -merge -text
+/docs/stellar.jpg -filter -diff -merge -text

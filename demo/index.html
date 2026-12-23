@@ -23,10 +23,10 @@
       </nav>
     </header>
     <main>
-      <div class="eyebrow">01 November 2026 &nbsp; / &nbsp; Direct3D 12</div>
+      <div class="eyebrow">SCHWARZSCHILD &nbsp; / &nbsp; DIRECT3D 12</div>
       <h1>What does a particle disk cost?</h1>
       <p>
-        Watch the 15 second Unity player capture. Explore six earlier Unity Editor runs. The clip shows a tidal disruption flare. Changing
+        A blue star stretches across a curved disk. The film uses GPU hydrodynamics. The controls compare six earlier Unity Editor runs. Changing
         the particle count selects a measurement while the footage stays the same.
       </p>
       <p><a href="orbit.html">Open Orbit Lab ↗</a> &nbsp; Compare two gravity models and find the capture boundary. <a href="https://portfolio.michaelrusinek.workers.dev/demos/blackhole-simulation/player.csv">Player CSV ↓</a></p><div class="split">
@@ -42,12 +42,17 @@
             src="disk.mp4"
           ></video>
           <div class="row even">
-            <h2>Accretion disk</h2>
+            <h2>Tidal disruption</h2>
             <small>Unity capture · 15 s</small>
           </div>
+          <div class="fluid"><small>GPU FRAME · 1080p · MEDIAN</small>
+            <p>Ballistic &nbsp; <b>8.162 ms</b></p><meter min="0" max="8.162" value="8.162" aria-label="Ballistic GPU frame"></meter>
+            <p>Fluid &nbsp; <b>8.147 ms</b></p><meter min="0" max="8.162" value="8.147" aria-label="SPH GPU frame"></meter>
+            <p>4,096 stellar particles · GTX 1660 SUPER · Four runs</p>
+            <a href="fluid.csv" download>GPU data ↓</a> &nbsp; <a href="cloud.csv" download>Cloud radius ↓</a></div>
         </section>
         <section class="panel">
-          <div class="eyebrow">Recorded particle count</div>
+          <div class="eyebrow">Earlier editor runs / Particle count</div>
           <div class="row spaced" id="presets">
             <button data-count="10000">10k</button><button data-count="100000">100k</button
             ><button data-count="250000">250k</button>

@@ -12,8 +12,6 @@ namespace OmniTwin.BlackholeSimulation.Rendering
     public sealed class BlackholeLensingFeature : ScriptableRendererFeature
     {
         [SerializeField] private Shader lensingShader;
-        [SerializeField, Range(0f, 2f)] private float lensingStrength = 1.15f;
-        [SerializeField, Range(0f, 3f)] private float photonRingIntensity = 2.1f;
         [SerializeField] private RenderPassEvent injectionPoint = RenderPassEvent.AfterRenderingTransparents;
 
         private Material _material;
@@ -60,7 +58,7 @@ namespace OmniTwin.BlackholeSimulation.Rendering
             _pass.Setup(
                 _material,
                 new Vector4(viewport.x, viewport.y, shadowViewportRadius, (float)camera.pixelWidth / Mathf.Max(1, camera.pixelHeight)),
-                new Vector4(lensingStrength, photonRingIntensity, 0f, 0f));
+                new Vector4(_simulation.HasVolume ? 1f : 0f, _simulation.Settings.outerRadius, schwarzschildRadius, 1f / camera.projectionMatrix.m11));
             renderer.EnqueuePass(_pass);
         }
 

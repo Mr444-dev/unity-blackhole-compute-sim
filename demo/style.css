@@ -289,3 +289,5 @@ main > .row + p {
 
 #budget { font: inherit; background: #17191d; color: #ffcd89; border: 1px solid #64646c; padding: 8px; border-radius: 6px; }
 #margin { font-variant-numeric: tabular-nums; color: #ffdbac; }
+
+.fluid {padding: 20px; border-top: 1px solid var(--line)} .fluid meter {width:100%;height:13px} .fluid p {margin:8px 0 0} .fluid b {color:var(--accent)}

@@ -63,6 +63,30 @@ namespace OmniTwin.BlackholeSimulation.Tests
         }
 
         [Test]
+        public void StellarSinkRecyclesBeforeThePotentialPole()
+        {
+            using var storage = new NativeArray<Particle>(1, Allocator.Temp);
+            var particles = storage;
+            particles[0] = new Particle
+            {
+                position = new float3(0.98f, 0, 0),
+                velocity = new float3(-1, 0, 0),
+                flagsAndSeed = ParticleFlags.TidalDisruption
+            };
+            var job = new ParticleIntegrationJob
+            {
+                Gravity = new RelativisticGravityMath(1, 0.65f, 0.01f, 0.05f),
+                Particles = particles, DeltaTime = 1f / 60, OuterRadius = 11
+            };
+            job.Execute(0);
+            var result = particles[0];
+            Assert.AreEqual(0u, result.flagsAndSeed & ParticleFlags.TidalDisruption);
+            Assert.AreNotEqual(0u, result.flagsAndSeed & ParticleFlags.TidalCaptureRegistered);
+            Assert.Greater(math.length(result.position), 10f);
+            Assert.Less(math.length(result.velocity), 1f);
+        }
+
+        [Test]
         public void PopulationGenerationIsDeterministicAndFinite()
         {
             NativeArray<Particle> first = ParticlePopulationGenerator.Create(4096, 81, 1f, 0.25f, 8f, 0.2f, 0.12f, 0.01f, Allocator.Temp);

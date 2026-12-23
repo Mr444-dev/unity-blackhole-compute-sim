@@ -15,6 +15,11 @@ namespace OmniTwin.BlackholeSimulation.Systems
     public sealed class BlackholeSimulationController : MonoBehaviour
     {
         private const int ThreadsPerGroup = 256;
+        private readonly StellarFluid fluid = new StellarFluid();
+        private float streamAge = 30f;
+        public bool Hydrodynamics { get; set; } = true;
+        public bool HasVolume => fluid.Active;
+        public bool FixedOrbitStep { get; set; }
         private const int TdeParticleBudget = 4096;
         private static readonly uint[] ClearTdeCaptureCounter = { 0u };
 
@@ -100,7 +105,14 @@ namespace OmniTwin.BlackholeSimulation.Systems
 
             if (backend == SimulationBackend.GPUCompute)
             {
+                if (FixedOrbitStep) deltaTime = 1f / 60f;
+                float step = Mathf.Clamp(deltaTime, 0f, settings.maximumIntegrationStep);
+                bool hasStar = streamAge < 24f && _particles.Length >= TdeParticleBudget;
+                if (hasStar && Hydrodynamics && step > 0)
+                    fluid.Advance(gravityCompute, _particleBuffer, _tdeParticleStart, step);
                 _disk.RenderGpu(renderCamera, gravityCompute, _resetKernel, _integrateKernel, _particleBuffer, _tdeCaptureCounter, settings, _frameCount, deltaTime);
+                fluid.Draw(gravityCompute, _particleBuffer, _tdeParticleStart, hasStar);
+                streamAge += step;
                 PollGpuTdeCapture();
                 LastGpuCommandMilliseconds = _disk.LastGpuDispatchMilliseconds;
                 LastIntegrationMilliseconds = 0.0;
@@ -214,6 +226,7 @@ namespace OmniTwin.BlackholeSimulation.Systems
                 _tdeCaptureCounter.SetData(ClearTdeCaptureCounter);
 
             _tdeGeneration++;
+            streamAge = 0f;
             TdeStreamActive = true;
             return true;
         }
@@ -351,6 +364,8 @@ namespace OmniTwin.BlackholeSimulation.Systems
                 _disk.CompletePendingCpuCulling();
             if (_jobHandle.IsCompleted == false)
                 _jobHandle.Complete();
+            fluid.Dispose();
+            streamAge = 30f;
             _particleBuffer?.Dispose();
             _particleBuffer = null;
             _tdeCaptureCounter?.Dispose();
