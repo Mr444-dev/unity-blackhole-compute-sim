@@ -5,7 +5,7 @@ using OmniTwin.BlackholeSimulation.Rendering;
 
 namespace OmniTwin.BlackholeSimulation.UI
 {
-    /// <summary>📟 Displays simulation backend, visibility, and CPU/GPU timing telemetry during play.</summary>
+    /// <summary>đź“ź Displays simulation backend, visibility, and CPU/GPU timing telemetry during play.</summary>
     [DisallowMultipleComponent]
     public sealed class BlackholeTelemetryHud : MonoBehaviour
     {
@@ -17,42 +17,136 @@ namespace OmniTwin.BlackholeSimulation.UI
         private GUIStyle _buttonStyle;
         private Texture2D _panelTexture;
 
-        /// <summary>🔗 Allows the Editor scene builder to assign the simulation explicitly.</summary>
+        /// <summary>đź”— Allows the Editor scene builder to assign the simulation explicitly.</summary>
         public void SetSimulation(BlackholeSimulationController target) => simulation = target;
         public void SetTidalDisruptionController(BlackholeTidalDisruptionController target) => tidalDisruption = target;
 
+        private readonly FrameTiming[] timing = new FrameTiming[1];
+        private double gpu, displayGpu;
+        private ulong lastFrame;
+        private bool lens = true, doppler = true, orbit, recording;
+        private float angle;
+        private BlackholeCameraOrbitController controls;
+
+        private void Update()
+        {
+            FrameTimingManager.CaptureFrameTimings();
+            gpu = 0;
+            if (FrameTimingManager.GetLatestTimings(1, timing) > 0 &&
+                timing[0].frameStartTimestamp != lastFrame)
+            {
+                lastFrame = timing[0].frameStartTimestamp;
+                gpu = timing[0].gpuFrameTime;
+                displayGpu = gpu;
+            }
+        }
+
+        private void LateUpdate()
+        {
+            if (!orbit || simulation == null) return;
+            angle += Time.unscaledDeltaTime * 0.13f;
+            var target = simulation.transform.position;
+            Camera cam = Camera.main;
+            if (cam == null) return;
+            cam.transform.position = target + new Vector3(16f * Mathf.Sin(angle), 2.3f + 3.8f * Mathf.Sin(angle * 2.5f), -16f * Mathf.Cos(angle));
+            cam.transform.LookAt(target);
+        }
+
+        private void SetOrbit(bool enabled)
+        {
+            orbit = enabled;
+            if (controls == null && Camera.main != null) controls = Camera.main.GetComponent<BlackholeCameraOrbitController>();
+            if (controls != null) controls.enabled = !enabled;
+        }
+
+        private void OnDisable()
+        {
+            if (orbit) SetOrbit(false);
+            Shader.SetGlobalFloat("_LensOff", 0);
+            Shader.SetGlobalFloat("_DopplerOff", 0);
+        }
+
         private void OnGUI()
         {
-            if (simulation == null || !simulation.isActiveAndEnabled)
-                return;
-
+            if (recording || simulation == null || !simulation.isActiveAndEnabled) return;
             EnsureStyles();
-            string backend = simulation.Backend == SimulationBackend.GPUCompute
-                ? "GPU Compute + indirect draw"
-                : simulation.Disk != null && simulation.Disk.UsesCpuMeshFallback
-                    ? "CPU Burst + dynamic mesh fallback"
-                    : simulation.Disk != null && simulation.Disk.SupportsIndirectRendering
-                        ? "CPU Burst + indirect draw"
-                        : "CPU Burst + direct procedural draw";
-
-            string visible = simulation.Backend == SimulationBackend.CPUBurstJobs
-                ? VisibleCount(simulation).ToString("N0")
-                : "async GPU readback";
-            GUI.Box(new Rect(14f, 14f, 310f, 164f), GUIContent.none, _panelStyle);
-            GUI.Label(new Rect(25f, 19f, 288f, 17f), "BLACKHOLE / RELATIVITY", _textStyle);
-            GUI.Label(new Rect(25f, 36f, 288f, 16f), "Backend: " + backend, _textStyle);
-            GUI.Label(new Rect(25f, 51f, 288f, 16f), $"Particles: {simulation.ParticleCount:N0}   Visible: {visible}", _textStyle);
-            GUI.Label(new Rect(25f, 66f, 288f, 16f), $"CPU: {simulation.LastIntegrationMilliseconds:F3}  Step: {simulation.LastTotalCpuStepMilliseconds:F3}  GPU: {simulation.LastGpuCommandMilliseconds:F3} ms", _textStyle);
-            GUI.Label(new Rect(25f, 81f, 288f, 16f), $"Main-thread GC: {simulation.LastManagedAllocatedBytes:N0} B", _textStyle);
-            string tdeStatus = tidalDisruption != null ? tidalDisruption.GetHudStatus() : "[LMB / Space] Launch Star (TDE): READY";
-            GUI.Label(new Rect(25f, 100f, 290f, 17f), tdeStatus, _textStyle);
-            GUI.Label(new Rect(25f, 117f, 288f, 16f), "[RMB Drag / Scroll] Orbit Camera", _textStyle);
-            bool previousEnabled = GUI.enabled;
-            GUI.enabled = tidalDisruption != null && tidalDisruption.CanLaunch;
-            if (GUI.Button(new Rect(25f, 139f, 286f, 24f), "LAUNCH STAR  ·  TIDAL DISRUPTION", _buttonStyle))
-                tidalDisruption.LaunchFromHud();
-            GUI.enabled = previousEnabled;
+            GUI.Box(new Rect(14,14,310,172), GUIContent.none, _panelStyle);
+            GUI.Label(new Rect(26,20,288,20), $"ORBIT LAB    /    {simulation.ParticleCount:N0}    {simulation.Backend}", _textStyle);
+            string ms = displayGpu > 0 ? $"{displayGpu:F2} ms" : "pending";
+            string cpu = simulation.Backend == SimulationBackend.GPUCompute
+                ? $"Submit {simulation.LastGpuCommandMilliseconds:F2} ms"
+                : $"CPU step {simulation.LastTotalCpuStepMilliseconds:F2} ms";
+            GUI.Label(new Rect(26,40,288,20), $"GPU frame  {ms}     {cpu}", _textStyle);
+            if (GUI.Button(new Rect(25,65,136,24), lens ? "Lens   ON" : "Lens   OFF", _buttonStyle))
+            {
+                lens = !lens;
+                Shader.SetGlobalFloat("_LensOff", lens ? 0 : 1);
+            }
+            if (GUI.Button(new Rect(170,65,142,24), doppler ? "Doppler   ON" : "Doppler   OFF", _buttonStyle))
+            {
+                doppler = !doppler;
+                Shader.SetGlobalFloat("_DopplerOff", doppler ? 0 : 1);
+            }
+            GUI.Label(new Rect(25,95,135,22), $"Rate  {simulation.Settings.timeScale:F2}x", _textStyle);
+            simulation.Settings.timeScale = GUI.HorizontalSlider(new Rect(148,101,160,20), simulation.Settings.timeScale, 0, 1);
+            if (GUI.Button(new Rect(25,121,136,26), orbit ? "Manual camera" : "Cinema orbit", _buttonStyle)) SetOrbit(!orbit);
+            bool wasEnabled = GUI.enabled;
+            GUI.enabled = wasEnabled && tidalDisruption != null && tidalDisruption.CanLaunch;
+            if (GUI.Button(new Rect(170,121,142,26), "Launch star", _buttonStyle)) tidalDisruption.LaunchFromHud();
+            GUI.enabled = wasEnabled;
+            GUI.Label(new Rect(25,154,288,20), $"Captures  {simulation.TdeCaptureSequence}    /    Right drag to orbit", _textStyle);
         }
+
+        #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        private System.Collections.IEnumerator Start()
+        {
+            var args = System.Environment.GetCommandLineArgs();
+            bool film = System.Array.IndexOf(args, "-orbitFilm") >= 0;
+            if (!film && System.Array.IndexOf(args, "-orbitMeasure") < 0) yield break;
+            recording = true;
+            BlackholeInteractionState.DeterministicMode = true;
+            Debug.Log($"Orbit capture: {Application.unityVersion}, {SystemInfo.graphicsDeviceName}, {SystemInfo.graphicsDeviceType}, {Screen.width} x {Screen.height}");
+            Application.runInBackground = true;
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = -1;
+            var end = new WaitForEndOfFrame();
+            for (int i=0; i<100; i++) yield return end;
+            if (film)
+            {
+                Time.captureFramerate = 24;
+                SetOrbit(true);
+                System.IO.Directory.CreateDirectory("frames");
+                for (int i=0; i<360; i++)
+                {
+                    if (i==32) Debug.Log("Star injected: " + simulation.TryInjectTdeStar(new Vector3(7,0,-3), 1847));
+                    yield return end;
+                    var image = ScreenCapture.CaptureScreenshotAsTexture();
+                    if (image == null) { Debug.LogError("No visible render surface"); Application.Quit(3); yield break; }
+                    System.IO.File.WriteAllBytes($"frames/{i:D4}.jpg", image.EncodeToJPG(95));
+                    Destroy(image);
+                }
+                Debug.Log($"Horizon events: {simulation.TdeCaptureSequence}");
+            }
+            else
+            {
+                Time.captureFramerate = 0;
+                var rows = new System.Text.StringBuilder("backend,particles,frame,gpu_frame_ms,cpu_step_ms,frame_ms\n");
+                foreach (var backend in new[]{SimulationBackend.CPUBurstJobs, SimulationBackend.GPUCompute})
+                {
+                    simulation.ConfigureForBenchmark(backend, 100000);
+                    if (simulation.Backend != backend) { Application.Quit(2); yield break; }
+                    for (int i=0; i<150; i++) yield return end;
+                    for (int i=0; i<240; i++)
+                    {
+                        yield return end;
+                        rows.AppendLine(System.FormattableString.Invariant($"{simulation.Backend},{simulation.ParticleCount},{i},{gpu:F6},{simulation.LastTotalCpuStepMilliseconds:F6},{Time.unscaledDeltaTime*1000:F6}"));
+                    }
+                }
+                System.IO.File.WriteAllText("timings.csv", rows.ToString());
+            }
+            Application.Quit();
+        }
+        #endif
 
         private void EnsureStyles()
         {
@@ -107,11 +201,5 @@ namespace OmniTwin.BlackholeSimulation.UI
                 Destroy(_panelTexture);
         }
 
-        private static uint VisibleCount(BlackholeSimulationController target)
-        {
-            return target.Backend == SimulationBackend.CPUBurstJobs
-                ? target.CpuVisibleCount
-                : target.Disk != null ? target.Disk.CpuVisibleCount : 0;
-        }
     }
 }

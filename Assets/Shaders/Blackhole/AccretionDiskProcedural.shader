@@ -139,6 +139,7 @@ Shader "OmniTwin/Blackhole/Accretion Disk Procedural"
                 return lerp(blackbodyLut[lutIndex], blackbodyLut[lutIndex + 1], frac(lutPosition));
             }
 
+            float _DopplerOff;
             half4 Frag(Varyings input) : SV_Target
             {
                 float radiusSquared = dot(input.uv, input.uv);
@@ -149,6 +150,7 @@ Shader "OmniTwin/Blackhole/Accretion Disk Procedural"
                 float gamma = rcp(sqrt(max(0.05, 1.0 - betaSquared)));
                 float alpha = sqrt(max(0.02, 1.0 - _SchwarzschildRadius / input.radius));
                 float g = alpha / (gamma * max(1.0 - dot(betaVec, viewDirection), 0.05));
+                g = lerp(g, alpha, saturate(_DopplerOff));
                 float intensityShift = clamp(pow(max(g, 1e-4), 3.2), 0.08, 6.0);
                 float emittedTemperature = input.temperature < 100.0 ? input.temperature * 10000.0 : input.temperature;
                 float shiftedTemperature = clamp(emittedTemperature * g, 1000.0, 20000.0);
@@ -157,6 +159,7 @@ Shader "OmniTwin/Blackhole/Accretion Disk Procedural"
                     ? 5.0
                     : lerp(0.55, 3.9, pow(innerHeat, 0.9));
                 float3 color = Blackbody(shiftedTemperature) * (baseIntensity * intensityShift);
+                color *= input.temperature < 100.0 ? float3(0.27,0.70,1.35) : float3(0.48,0.24,0.11);
                 return half4(color * softParticle, softParticle);
             }
             ENDHLSL

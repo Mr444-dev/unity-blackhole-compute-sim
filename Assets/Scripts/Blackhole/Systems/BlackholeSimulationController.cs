@@ -185,13 +185,17 @@ namespace OmniTwin.BlackholeSimulation.Systems
                 uint hash = RelativisticGravityMath.WangHash(seedValue + (uint)i * 0x9e3779b9u);
                 float z = RelativisticGravityMath.Hash01(hash ^ 0xa511e9b3u) * 2f - 1f;
                 float angle = RelativisticGravityMath.Hash01(hash ^ 0x63d83595u) * (2f * Mathf.PI);
-                float radialSample = Mathf.Pow(RelativisticGravityMath.Hash01(hash ^ 0x85ebca6bu), 1f / 3f) * 0.35f;
+                float radialSample = Mathf.Pow(RelativisticGravityMath.Hash01(hash ^ 0x85ebca6bu), 1f / 3f) * 0.51f;
                 float planar = Mathf.Sqrt(Mathf.Max(0f, 1f - z * z));
                 Vector3 offset = new Vector3(planar * Mathf.Cos(angle), z, planar * Mathf.Sin(angle)) * radialSample;
                 Vector3 dispersion = new Vector3(
                     RelativisticGravityMath.Hash01(hash ^ 0xc2b2ae35u) - 0.5f,
                     RelativisticGravityMath.Hash01(hash ^ 0x27d4eb2du) - 0.5f,
-                    RelativisticGravityMath.Hash01(hash ^ 0x165667b1u) - 0.5f) * 0.07f;
+                    RelativisticGravityMath.Hash01(hash ^ 0x165667b1u) - 0.5f) * 0.035f;
+                // Resolve the initial velocity gradient across the stellar volume.
+                // Gravity subsequently evolves each tracer independently.
+                dispersion += radial * (0.32f * Vector3.Dot(offset, radial))
+                            - tangent * (0.08f * Vector3.Dot(offset, tangent));
 
                 _particles[i + _tdeParticleStart] = new Particle
                 {

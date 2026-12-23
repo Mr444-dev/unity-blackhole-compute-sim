@@ -43,6 +43,7 @@ Shader "OmniTwin/Blackhole/Gravitational Lensing"
                 return gradient + starColor * (star * 0.9 + brightStar * 2.5);
             }
 
+            float _LensOff;
             half4 Frag(Varyings input) : SV_Target
             {
                 float2 uv = input.texcoord;
@@ -52,20 +53,40 @@ Shader "OmniTwin/Blackhole/Gravitational Lensing"
                 float shadowRadius = max(_BlackholeLensingCenter.z, 1e-5);
                 float2 direction = delta / max(radius, 1e-5);
 
-                // Thin-lens-inspired radial bend; the singular center is clamped to the visible shadow edge.
-                float bend = _BlackholeLensingSettings.x * shadowRadius * shadowRadius / max(radius, shadowRadius * 0.85);
-                float2 sampleUv = uv + float2(direction.x / _BlackholeLensingCenter.w, direction.y) * bend;
-                half3 background = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, sampleUv).rgb;
+                // Inverse thin lens map in screen coordinates. A finite source
+                // footprint avoids a divergent sample at the critical curve.
+                float2 axis = float2(direction.x / _BlackholeLensingCenter.w, direction.y);
+                float r = radius / max(shadowRadius, 1e-5);
+                float bend = _BlackholeLensingSettings.x * (1 - saturate(_LensOff));
+                float2 sampleUv = uv - axis * shadowRadius * bend * 1.65 / max(r, 1.0);
+                // The disk is extended foreground emission. Keep its near side
+                // visible instead of mapping the central occulting mesh twice.
+                float2 edgeDistance = min(uv, 1.0 - uv);
+                float edge = smoothstep(0.0, 0.06, min(edgeDistance.x, edgeDistance.y));
+                float2 diskUv = uv + axis * shadowRadius * bend * 0.62 * edge / max(r, 1.0);
+                half3 background = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, diskUv).rgb;
+
+                // Both samples stay outside the occulting mesh. Blend across the
+                // projected axis so the far image has no central silhouette seam.
+                float arcY = r - 1.44 + 0.38 * abs(direction.x);
+                float arc = exp(-48.0 * arcY * arcY);
+                float dx = shadowRadius * (1.72 + 1.2 * abs(direction.x)) / _BlackholeLensingCenter.w;
+                float2 row = _BlackholeLensingCenter.xy + float2(0, arcY * shadowRadius * 0.85);
+                half3 leftLight = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, row - float2(dx, 0)).rgb;
+                half3 rightLight = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, row + float2(dx, 0)).rgb;
+                half3 farDisk = lerp(leftLight, rightLight, smoothstep(-0.88, 0.88, direction.x));
+                background += farDisk * arc * abs(direction.y) * bend * 0.48;
+                background = 1.0 - exp(-background * 1.18);
                 float luminance = dot(background, float3(0.2126, 0.7152, 0.0722));
                 float backgroundWeight = 1.0 - smoothstep(0.08, 0.4, luminance);
-                background = lerp(background, Starfield(sampleUv), backgroundWeight);
+                background += Starfield(sampleUv) * backgroundWeight * 0.48;
 
                 float shadowMask = smoothstep(shadowRadius * 0.94, shadowRadius * 1.02, radius);
                 float ringDistance = abs(radius - shadowRadius * 1.08);
-                float ring = exp(-ringDistance * ringDistance / max(shadowRadius * shadowRadius * 0.006, 1e-7));
-                float halo = exp(-ringDistance * ringDistance / max(shadowRadius * shadowRadius * 0.065, 1e-7));
-                float3 photonRing = (float3(1.0, 0.55, 0.25) * ring + float3(0.12, 0.24, 0.62) * halo * 0.45) * _BlackholeLensingSettings.y;
-                return half4(background * shadowMask + photonRing, 1.0);
+                float ring = exp(-ringDistance * ringDistance / max(shadowRadius * shadowRadius * 0.0016, 1e-7));
+                float halo = exp(-ringDistance * ringDistance / max(shadowRadius * shadowRadius * 0.035, 1e-7));
+                float3 photonRing = (float3(1.0, 0.55, 0.25) * ring + float3(0.55, 0.18, 0.045) * halo * 0.28) * _BlackholeLensingSettings.y;
+                return half4(background * shadowMask + photonRing * (1 - saturate(_LensOff)), 1.0);
             }
             ENDHLSL
         }
