@@ -1,4 +1,12 @@
-# Schwarzschild light paths and tidal disruption in Unity 6
+# Kerr light paths and a magnetised torus
+
+[![Kerr torus](demo/kerr.jpg)](https://portfolio.michaelrusinek.workers.dev/demos/blackhole-simulation/#kerr)
+
+[Watch in 1080p](https://github.com/Mr444-dev/unity-blackhole-compute-sim/releases/download/kerr-3/Kerr.mp4) · [Reproduce the experiment](kerr/) · [GPU samples](kerr/gpu.csv) · [Fluid diagnostics](kerr/physics.csv)
+
+I connected a CPU run of HARMPI to a standalone OpenGL renderer. As the view moves towards the equator, the far side of the torus appears above the shadow. The camera moves through 360 frames while the gas evolves over 12 gravitational time units. The Unity project below remains a separate experiment.
+
+## Schwarzschild light paths and tidal disruption in Unity 6
 
 ![Schwarzschild disk and stellar cloud](docs/stellar.jpg)
 

@@ -114,3 +114,6 @@ InitTestScene*.unity*
 /[Aa]ssets/[Ss]ceneDependencyCache*
 
 /docs/__pycache__/
+
+/kerr/Kerr.mp4
+/kerr/kerr.jpg

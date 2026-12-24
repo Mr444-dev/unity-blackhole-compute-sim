@@ -25,8 +25,17 @@
       </nav>
     </header>
     <main>
+      <section id="kerr">
+        <div class="eyebrow">KERR / SPIN 0.90 / OPENGL</div>
+        <h1>Inside a magnetised torus</h1>
+        <p>Follow light around a rotating black hole. Watch the far side of the disk fold above the shadow as the camera approaches the equatorial plane.</p>
+        <video width="1280" height="720" controls muted playsinline preload="none" poster="kerr.jpg" aria-label="Kerr torus from 54 to 85 degrees inclination" src="kerr.mp4"></video>
+        <h2>12.60 ms median · 13.24 ms p95</h2>
+        <p>360 GPU draws at 1080p on a GTX 1660 SUPER. HARMPI evolved an axisymmetric gas torus on the CPU. The shader traces Kerr rays through 25 interpolated snapshots. Density sets opacity and magnetic strength shifts amber towards blue. Spiral detail is illustrative.</p>
+        <a href="gpu.csv" download>GPU samples ↓</a> · <a href="https://github.com/Mr444-dev/unity-blackhole-compute-sim/tree/main/kerr">Method and limitations ↗</a>
+      </section>
       <div class="eyebrow">SCHWARZSCHILD &nbsp; / &nbsp; DIRECT3D 12</div>
-      <h1>What does a particle disk cost?</h1>
+      <h2>What does a particle disk cost?</h2>
       <p>
         A blue star stretches across a curved disk. The film uses GPU hydrodynamics. The controls compare six earlier Unity Editor runs. Changing
         the particle count selects a measurement while the footage stays the same.
