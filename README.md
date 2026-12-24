@@ -1,5 +1,7 @@
 # Blackhole Compute Simulation
 
+[![CI](https://github.com/Mr444-dev/unity-blackhole-compute-sim/actions/workflows/ci.yml/badge.svg)](https://github.com/Mr444-dev/unity-blackhole-compute-sim/actions/workflows/ci.yml)
+
 **Unity 6 · C# · HLSL · Direct3D 12**
 
 **How much structure survives 240 simulation steps?** My Unity compute kernels evolve a magnetic torus across 131,072 cells. The renderer traces curved light paths through the resulting volume.
@@ -262,3 +264,7 @@ Assets/Editor/                          scene setup, screenshot capture, and ben
 ```
 
 Original project code by Michał Rusinek (Mr444-dev) is not offered under an open-source license; all rights are reserved. See [LICENSE](LICENSE).
+
+## Continuous verification
+
+Windows compiles each declared compute kernel with FXC (cs_5_0). Linux checks 644 CPU reference rays, parses the recorded runs and exercises the cloud timeline in Chromium at 390 and 1440 pixels. These checks do not launch Unity or measure GPU execution. Reproduce the steps in [ci.yml](.github/workflows/ci.yml).
