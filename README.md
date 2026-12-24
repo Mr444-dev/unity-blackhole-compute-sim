@@ -1,10 +1,45 @@
-# Real time Kerr volume in Unity 6
+# Blackhole Compute Simulation
 
-[![Unity 3D magnetic torus](demo/volume.jpg)](https://portfolio.michaelrusinek.workers.dev/demos/blackhole-simulation/#volume)
+**Unity 6 · C# · HLSL · Direct3D 12**
 
-[Watch 1080p](https://github.com/Mr444-dev/unity-blackhole-compute-sim/releases/download/volume-4/Unity-Kerr-3D.mp4) · [Run the solver](volume/) · [Grid diagnostics](volume/fields.csv) · [Raw frame intervals](volume/final.csv)
+**How much structure survives 240 simulation steps?** My Unity compute kernels evolve a magnetic torus across 131,072 cells. The renderer traces curved light paths through the resulting volume.
 
-The new `-kerr` player mode evolves gas and magnetic fields on a 64 × 64 × 32 grid before tracing the next view. The experiment repeats after 240 steps. Across 720 measured frames the median interval was 16.67 ms at 1080p on a GTX 1660 SUPER. GPU durations were unavailable. The [report](volume/) explains the 5.6% drop in grid mass and the stronger field run that failed.
+[**Explore the captures ↗**](https://portfolio.michaelrusinek.workers.dev/demos/blackhole-simulation/#volume) · [**Watch 10 s · Unity capture**](https://portfolio.michaelrusinek.workers.dev/demos/blackhole-simulation/volume.mp4) · [Case study](https://portfolio.michaelrusinek.workers.dev/work/blackhole-simulation/) · [Architecture](#one-step-on-the-gpu) · [Raw data](volume/fields.csv)
+
+[![Unity Kerr volume with a bright arc above the shadow](demo/volume.jpg)](https://portfolio.michaelrusinek.workers.dev/demos/blackhole-simulation/volume.mp4)
+
+## How it works
+
+<a href="volume/fields.csv">
+  <picture>
+    <source media="(max-width: 700px)" srcset="docs/overview/mobile.svg">
+    <img width="100%" src="docs/overview/overview.svg" alt="Fluid flux to Grid update to Kerr rays. Grid mass. Model units · zero baseline. Step 1 784.2, Step 120 777.2, Step 240 740.5.">
+  </picture>
+</a>
+
+Grid mass fell **5.566%** between steps 1 and 240. I did not measure a separate boundary flux budget, so I cannot attribute that change entirely to accretion. The weak field run completed with zero cell resets. The stronger field experiment failed.
+
+**Read the code** · [Unity driver](Assets/KerrVolume.cs) → [Compute kernels](Assets/Resources/Kerr.compute) → [Grid diagnostics](volume/gridreport.py)
+
+[1080p film and binary snapshots](https://github.com/Mr444-dev/unity-blackhole-compute-sim/releases/tag/volume-4) · [Run the solver](volume/) · [Raw frame intervals](volume/final.csv)
+
+Launch the player with `-kerr`. The experiment loops every 240 steps. The GTX 1660 SUPER recorded a median **frame interval** of 16.67 ms across 720 samples at 1080p. Unity returned no usable GPU timestamps.
+
+## One step on the GPU
+
+```mermaid
+flowchart TD
+    Seed[Seed torus] --> Old[Read grid]
+    Old --> Flux[Recover primitives and compute fluxes]
+    Flux --> Volume[Density, magnetic strength, pressure and vertical velocity]
+    Volume --> Trace[Kerr ray integration]
+    Trace --> Frame[Display current state]
+    Flux --> Advance[Advance conserved state and magnetic curl]
+    Advance --> Next[Write next grid]
+    Next -->|Swap buffers| Old
+```
+
+The displayed image samples the input to a step. Each saved binary snapshot contains its output. This one step offset matters when matching a video frame to the [seven sampled states](volume/fields.csv).
 
 ## Earlier offline experiment
 
