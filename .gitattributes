@@ -180,3 +180,5 @@ docs/orbit.jpg -filter -diff -merge -text
 /docs/stellar.jpg -filter -diff -merge -text
 /demo/kerr.jpg -filter -diff -merge -text
 /demo/kerr.mp4 -filter -diff -merge -text
+/demo/volume.mp4 -filter -diff -merge -text
+/demo/volume.jpg -filter -diff -merge -text

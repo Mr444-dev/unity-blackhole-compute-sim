@@ -1,4 +1,14 @@
-# Kerr light paths and a magnetised torus
+# Real time Kerr volume in Unity 6
+
+[![Unity 3D magnetic torus](demo/volume.jpg)](https://portfolio.michaelrusinek.workers.dev/demos/blackhole-simulation/#volume)
+
+[Watch 1080p](https://github.com/Mr444-dev/unity-blackhole-compute-sim/releases/download/volume-4/Unity-Kerr-3D.mp4) · [Run the solver](volume/) · [Grid diagnostics](volume/fields.csv) · [Raw frame intervals](volume/final.csv)
+
+The new `-kerr` player mode evolves gas and magnetic fields on a 64 × 64 × 32 grid before tracing the next view. The experiment repeats after 240 steps. Across 720 measured frames the median interval was 16.67 ms at 1080p on a GTX 1660 SUPER. GPU durations were unavailable. The [report](volume/) explains the 5.6% drop in grid mass and the stronger field run that failed.
+
+## Earlier offline experiment
+
+### Kerr light paths and a magnetised torus
 
 [![Kerr torus](demo/kerr.jpg)](https://portfolio.michaelrusinek.workers.dev/demos/blackhole-simulation/#kerr)
 

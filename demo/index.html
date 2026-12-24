@@ -25,9 +25,20 @@
       </nav>
     </header>
     <main>
+      <section id="volume">
+        <div class="eyebrow">UNITY 6 / DIRECTX 12 / KERR 0.90</div>
+        <h1>A magnetic disk in motion</h1>
+        <p>Every frame advances 131,072 cells on the GPU. Watch the tilted gas flatten while the camera drops towards the disk plane. The bright arc above the shadow is light from the far side.</p>
+        <video width="1280" height="720" controls muted playsinline preload="metadata" poster="volume.jpg" aria-label="Unity three dimensional Kerr disk, 240 simulated steps" src="volume.mp4"></video>
+        <h2>16.67 ms median frame interval</h2>
+        <p>720 samples at 1080p on a GTX 1660 SUPER. This measures frame pacing. GPU timestamps were unavailable. The film replays 240 steps at 24 fps.</p>
+        <details><summary>What limits the simulation?</summary>
+        <p>The weak field run completed without recovery resets. Grid mass fell 5.6% and the coarse scheme smooths small structures. This is a short numerical experiment with illustrative emission. The separate HARMPI calculation below uses a different torus.</p></details>
+        <p><a href="https://github.com/Mr444-dev/unity-blackhole-compute-sim/tree/main/volume">Solver notes and raw measurements ↗</a></p>
+      </section>
       <section id="kerr">
         <div class="eyebrow">KERR / SPIN 0.90 / OPENGL</div>
-        <h1>Inside a magnetised torus</h1>
+        <h2>Inside a magnetised torus</h2>
         <p>Follow light around a rotating black hole. Watch the far side of the disk fold above the shadow as the camera approaches the equatorial plane.</p>
         <video width="1280" height="720" controls muted playsinline preload="none" poster="kerr.jpg" aria-label="Kerr torus from 54 to 85 degrees inclination" src="kerr.mp4"></video>
         <h2>12.60 ms median · 13.24 ms p95</h2>

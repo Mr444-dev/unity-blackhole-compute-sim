@@ -1,0 +1,215 @@
+#pragma kernel Seed
+#pragma kernel Flux
+#pragma kernel Advance
+#pragma kernel Trace
+
+// Cartesian Kerr-Schild coordinates, G=M=c=1, spin along +Z.
+// u = (sqrt(gamma) D, sqrt(gamma) S_i), b = (sqrt(gamma) B^i, -T^t_t).
+struct Cell { float4 u,b; };
+struct Face { float4 u,b; };
+struct Fluxes { Face x,y,z; float3 source, emf; };
+RWStructuredBuffer<Cell> State;
+RWStructuredBuffer<Cell> Checked;
+StructuredBuffer<Cell> Old;
+RWStructuredBuffer<Fluxes> Forces;
+RWTexture3D<float4> Volume;
+Texture3D<float4> Gas;
+SamplerState samplerGas;
+RWTexture2D<float4> Frame;
+RWStructuredBuffer<uint> Errors;
+float2 Size;
+float Phase;
+static const float a=.9, dx=.5, dt=.045;
+static const int3 N=int3(64,64,32);
+uint indexOf(int3 p){return p.x+64*(p.y+64*p.z);}
+float3 location(int3 p){return (float3(p)+.5-.5*N)*dx;}
+float radius(float3 p){
+    float d=dot(p,p)-a*a;
+    return sqrt(max(.01,.5*(d+sqrt(d*d+4*a*a*p.z*p.z))));
+}
+struct Metric { float3 l,beta; float h,alpha; };
+Metric metric(float3 p){
+    float r=radius(p);
+    Metric g;
+    g.l=float3((p.xy*r+a*float2(p.y,-p.x))/(r*r+a*a),p.z/r);
+    g.h=2*r*r*r/(r*r*r*r+a*a*p.z*p.z);
+    g.alpha=rsqrt(1+g.h);
+    g.beta=g.l*(g.h/(1+g.h));
+    return g;
+}
+float3 lower(Metric g,float3 x){return x+g.l*(g.h*dot(g.l,x));}
+float3 raiseV(Metric g,float3 x){return x-g.beta*dot(g.l,x);}
+Cell initial(float3 p){
+    Metric g=metric(p);
+    float R=length(p.xy), phi=atan2(p.y,p.x);
+    float z=p.z-.38*sin(2*phi+.45*R);
+    float rho=.0003+exp(-.15*(R-8)*(R-8)-.42*z*z)*(1+.18*cos(3*phi+R));
+    float3 v=float3(-p.y,p.x,0)*(.38/max(R,1.))-.14*g.l;
+    float3 vc=lower(g,v);
+    float W=rsqrt(1-dot(v,vc));
+    // Uniform vertical seed in densitized coordinates.
+    float3 B=float3(0,0,.0003)*g.alpha, bc=lower(g,B);
+    float b2=dot(B,bc), bv=dot(B,vc), P=.013*rho;
+    float Z=(rho+4*P)*W*W;
+    float3 S=(Z+b2)*vc-bv*bc;
+    Cell c;
+    c.u=float4(rho*W,S)/g.alpha;
+    c.b=float4(B/g.alpha,Z-P+b2-.5*(b2/(W*W)+bv*bv)-dot(g.beta,S)/g.alpha);
+    return c;
+}
+[numthreads(4,4,4)]
+void Seed(uint3 id:SV_DispatchThreadID){State[indexOf(id)]=initial(location(id));}
+
+// Eulerian fields, gamma-law EOS with gamma=4/3. Solve for Z=rho*h*W^2.
+struct Fluid {float3 v,B,S,bc; float P,bv,b2,Z,E,rho;};
+Fluid recover(Cell c, Metric g){
+    Fluid f;
+    f.S=c.u.yzw*g.alpha;
+    f.E=c.b.w+dot(g.beta,c.u.yzw);
+    f.B=c.b.xyz*g.alpha;
+    f.bc=lower(g,f.B);
+    f.b2=dot(f.B,f.bc);
+    float D=c.u.x*g.alpha, BS=dot(f.B,f.S);
+    float3 Sup=raiseV(g,f.S);
+    f.Z=max(D,f.E);
+    [loop] for(int j=0;j<14;j++){
+        f.bv=BS/f.Z;
+        f.v=(Sup+f.bv*f.B)/(f.Z+f.b2);
+        float w=1-dot(f.v,lower(g,f.v));
+        f.rho=D*sqrt(max(0.,w));
+        f.P=.25*(f.Z*w-f.rho);
+        float residual=f.Z-f.P+f.b2-.5*(w*f.b2+f.bv*f.bv)-f.E;
+        if(w>0 && abs(residual)<1e-5*f.Z)break;
+        f.Z=max(D,f.Z-residual);
+    }
+    return f;
+}
+// T^mu nu d_i g_mu nu / 2 from the rank-one Kerr-Schild metric.
+float contract(Metric m,Metric g,Fluid f){
+    float n=(1-dot(m.l,g.beta))/g.alpha;
+    float v=dot(m.l,f.v), b=dot(m.l,f.B);
+    float w=1-dot(f.v,lower(g,f.v));
+    float pt=f.P+.5*(w*f.b2+f.bv*f.bv);
+    return m.h*((f.E+pt)*n*n+2*n*dot(m.l,raiseV(g,f.S))
+      +(f.Z+f.b2)*v*v-2*f.bv*b*v-w*b*b+pt*(dot(m.l,raiseV(g,m.l))-n*n));
+}
+float gradient(float3 p,float3 d,Metric g,Fluid f){
+    return (contract(metric(p+.01*d),g,f)-contract(metric(p-.01*d),g,f))*25;
+}
+Face fluxAxis(float3 e,Cell c,Fluid f,Metric g){
+    Face res;
+    float3 transport=g.alpha*f.v-g.beta;
+    float ti=dot(e,transport), bi=dot(e,f.B);
+    float w=1-dot(f.v,lower(g,f.v));
+    float pt=f.P+.5*(w*f.b2+f.bv*f.bv);
+    float3 stress=ti*c.u.yzw+pt*e-bi*(w*f.bc+f.bv*lower(g,f.v));
+    res.u=float4(ti*c.u.x,stress);
+    res.b=float4(ti*c.b.xyz-dot(e,c.b.xyz)*transport,
+        g.alpha*dot(e,raiseV(g,f.S))-dot(e,g.beta)*f.E-dot(g.beta,stress));
+    return res;
+}
+[numthreads(4,4,4)]
+void Flux(uint3 id:SV_DispatchThreadID){
+    uint i=indexOf(id);
+    Cell c=Old[i];
+    float3 p=location(id);
+    Metric g=metric(p);
+    Fluid f=recover(c,g);
+    float residual=f.Z-f.P+f.b2-.5*((1-dot(f.v,lower(g,f.v)))*f.b2+f.bv*f.bv)-f.E;
+    if(!(f.P>0 && f.rho>0 && abs(residual)<.0001*f.Z)){
+        InterlockedAdd(Errors[0],1);
+        c=initial(p);
+        f=recover(c,g);
+    }
+    float3 x=float3(1,0,0), y=x.zxy,z=x.yzx;
+    Fluxes r;
+    r.x=fluxAxis(x,c,f,g);
+    r.y=fluxAxis(y,c,f,g);
+    r.z=fluxAxis(z,c,f,g);
+    r.source=float3(gradient(p,x,g,f),gradient(p,y,g,f),gradient(p,z,g,f));
+    // Curl of a compactly supported EMF keeps the centered divergence
+    // unchanged, including adjacent to frozen cells. dx = 0.5.
+    r.emf=0;
+    if(all(id>1u) && all(id<uint3(N-2)) && radius(p)>2.0){
+        float3 dX=Old[i+1].b.xyz-Old[i-1].b.xyz;
+        float3 dY=Old[i+64].b.xyz-Old[i-64].b.xyz;
+        float3 dZ=Old[i+4096].b.xyz-Old[i-4096].b.xyz;
+        float3 current=float3(dY.z-dZ.y,dZ.x-dX.z,dX.y-dY.x);
+        float3 edge=min(float3(id),float3(N-1)-float3(id));
+        float mask=smoothstep(1.,6.,min(edge.x,min(edge.y,edge.z)))*smoothstep(2.,5.,radius(p));
+        r.emf=mask*(cross(c.b.xyz,g.alpha*f.v-g.beta)+.25*current);
+    }
+    Forces[i]=r;
+    Checked[i]=c;
+    Volume[id]=float4(f.rho,sqrt(abs(f.b2)),f.P,f.v.z);
+}
+[numthreads(4,4,4)]
+void Advance(uint3 id:SV_DispatchThreadID){
+    uint i=indexOf(id);
+    if(any(id==0)||any(id==uint3(N-1))||radius(location(id))<1.12){
+        State[i]=Old[i];
+        return;
+    }
+    Cell c=Old[i];
+    // Global Lax-Friedrichs speed 1. Constant diffusion commutes with
+    // centered divergence in the interior for the antisymmetric induction flux.
+    float4 du=0,db=0;
+    [unroll] for(int k=0;k<3;k++){
+        uint s=k==0?1:(k==1?64:4096);
+        du+=Old[i+s].u+Old[i-s].u-2*c.u;
+        db+=Old[i+s].b+Old[i-s].b-2*c.b;
+    }
+    du-=Forces[i+1].x.u-Forces[i-1].x.u+Forces[i+64].y.u-Forces[i-64].y.u+Forces[i+4096].z.u-Forces[i-4096].z.u;
+    db-=Forces[i+1].x.b-Forces[i-1].x.b+Forces[i+64].y.b-Forces[i-64].y.b+Forces[i+4096].z.b-Forces[i-4096].z.b;
+    c.u+=dt*(.5/dx*du+float4(0,Forces[i].source));
+    c.b.w+=dt*.5/dx*db.w;
+    float3 ex=Forces[i+1].emf-Forces[i-1].emf;
+    float3 ey=Forces[i+64].emf-Forces[i-64].emf;
+    float3 ez=Forces[i+4096].emf-Forces[i-4096].emf;
+    c.b.xyz-=dt/(2*dx)*float3(ey.z-ez.y,ez.x-ex.z,ex.y-ey.x);
+    State[i]=c;
+}
+[numthreads(8,8,1)]
+void Trace(uint3 id:SV_DispatchThreadID){
+    if(any(float2(id.xy)>=Size))return;
+    float2 uv=(id.xy+.5-.5*Size)/Size.y;
+    float2 screen=uv*(26.-7.*Phase);
+    float mu=cos(1.0+.45*Phase), l=-screen.x*sqrt(1-mu*mu);
+    float q=screen.y*screen.y+mu*mu*(screen.x*screen.x-a*a);
+    float A=a*a-l*l-q,K=q+(l-a)*(l-a),B=-a*a*q;
+    float2 x=float2(0,mu),v=float2(1,screen.y*sqrt(1-mu*mu));
+    float h=.085/max(3.,length(screen)),phi=0,T=1;
+    float3 light=0;
+    [loop] for(int i=0;i<200;i++){
+        // Integrate polar azimuth as a swept angle to avoid the pole singularity.
+        float w=sqrt(max(.00001,l*l+q));
+        float sweep=atan2(l*sin(h*w)/w,(1-x.y*x.y)*cos(h*w)-x.y*v.y*sin(h*w)/w);
+        float2 f=x*(A+x*float2(3*K+2*B*x.x,-2*a*a*x.y));
+        float2 mid=x+.5*h*v+.125*h*h*f;
+        x+=h*v+.5*h*h*f;
+        v+=.5*h*(f+x*(A+x*float2(3*K+2*B*x.x,-2*a*a*x.y)));
+        if(x.x<=0 || x.x>=.6964 || T<.004)break;
+        float u=mid.x;
+        phi+=sweep+h*a*u*(2-a*l*u)/(1-2*u+a*a*u*u);
+        if(u<.068 || abs(mid.y)>.9)continue;
+        float r=1/u;
+        // Boyer-Lindquist to Cartesian Kerr-Schild azimuth.
+        float root=sqrt(1-a*a);
+        float twist=a/(2*root)*log(max(.00001,r-1-root)/(r-1+root));
+        float az=phi+Phase*1.6+twist+atan2(a,r);
+        float3 p=float3(sqrt(saturate(1-mid.y*mid.y))*sqrt(r*r+a*a)*float2(cos(az),sin(az)),r*mid.y);
+        float4 gas=Gas.SampleLevel(samplerGas,.5+p/(dx*N),0);
+
+        float shift=sqrt(max(.01,1-3*u+2*a*u*sqrt(u)))/max(.18,1+(a-l)*u*sqrt(u));
+        float spiral=14*log(r)+3*az;
+        float textureDetail=.8+.14*sin(spiral*3+sin(7*p.z))+.06*sin(spiral*12+sin(16*r));
+        float tau=h*r*r*max(0.,gas.x-.002)*.45*textureDetail*exp(-1.35*p.z*p.z);
+        float absorb=1-exp(-tau);
+        float hot=saturate(.36+1500*(gas.y-.0003)+.25*sin(spiral)+4*gas.z);
+        float3 tint=lerp(float3(1,.21,.045),float3(.45,.82,1),hot*hot);
+        light+=T*absorb*tint*shift*shift*shift*100*u*u;
+        T*=1-absorb;
+    }
+    if(x.x<=0)light+=T*float3(.00025,.00055,.0018);
+    Frame[id.xy]=float4(pow(saturate(1-exp(-light*1.3)),.4545),1);
+}
