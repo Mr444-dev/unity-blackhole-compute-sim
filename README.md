@@ -25,7 +25,9 @@ Grid mass fell **5.566%** between steps 1 and 240. I did not measure a separate 
 
 [1080p film and binary snapshots](https://github.com/Mr444-dev/unity-blackhole-compute-sim/releases/tag/volume-4) · [Run the solver](volume/) · [Raw frame intervals](volume/final.csv)
 
-On a GTX 1660 SUPER at 1080p, skipping faint gas samples reduced the **median D3D12 GPU interval from 5.522 to 5.128 ms** across 2,880 timed steps. The p99 increased from 6.384 to 6.550 ms. All 240 frames matched in a separate pixel comparison. [Inspect native timestamps, frame comparisons and the D3D11 spike investigation](volume/#direct3d-12).
+**Where did the slow frames go?** Across 16 Direct3D 12 launches on a GTX 1660 SUPER at 1080p, the revised ray marcher lowered pooled p99 from **4.289 to 4.177 ms** in batch mode and **6.943 to 6.883 ms** in a hidden window. Both shaders still showed a burst above 12 ms in one windowed run each. [Inspect the two bursts and pixel comparison](volume/#tail-investigation).
+
+![Median batch GPU time per orbit step across twelve loops per shader](volume/batch-cost.svg)
 
 ## One step on the GPU
 

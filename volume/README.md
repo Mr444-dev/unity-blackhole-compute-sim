@@ -54,8 +54,32 @@ The trace dominated the baseline. Skipping gas below the opacity threshold and s
 ### Reproduce
 
 1. Close Unity. Run `volume\build-clock.cmd "D:\Unity 6000.7.0f1\Editor\Data\PluginAPI"` from the project root, substituting your editor path. The argument builds both DLLs using Unity's local native headers. Without the argument only D3D11 builds.
-2. Build the Windows player. Run `Builds\Orbit\Orbit.exe -kerr -gpuKerr -force-d3d12 -screen-fullscreen 0 -screen-width 1920 -screen-height 1080`. Add `-referenceKerr` for the old trace. Save each successful `KerrLab/gpu12-ticks.csv` before the next launch.
+2. Build the Windows player. Run `Builds\Orbit\Orbit.exe -kerr -gpuKerr -force-d3d12 -screen-fullscreen 0 -screen-width 1920 -screen-height 1080`. Use `-priorKerr` for the original optimized column or `-referenceKerr` for the unculled trace. Save each successful `KerrLab/gpu12-ticks.csv` before the next launch.
 3. Replace `-gpuKerr` with `-compareKerr` for the untimed comparison. Run `python analyze_tails.py` from this directory to audit the committed files. CI checks the stored data and compiles shaders and the D3D11 probe. The Unity SDK build and hardware measurements run locally.
+
+### Tail investigation
+
+All 15 optimized samples at or above p99 in the first experiment occurred in the second half of the orbit. Median ray time rose from 4.58 ms overall to 6.18 ms in that tail. Camera and gas evolve together.
+
+The new kernel tightens the vertical cutoff from 4 to 3.6 M and skips shading at zero absorption. Vertical weight at the cutoff is below 2.6e-8. This approximation changed **zero of 497,664,000 RGBA8 pixels** against the unculled reference in [one separate orbit](tail/pixelsLean.csv). Other presets may differ.
+
+Same hardware, resolution and warmup as above. Each row pools four launches of 720 samples. Each mode alternates prior and revised kernels in ABBA then BAAB order. Values in milliseconds include every sample.
+
+| Mode | Kernel | Median | p95 | p99 | Trace p99 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Hidden window | Prior | 6.312 | 6.851 | 6.943 | 6.273 |
+| Hidden window | Revised | 6.189 | 6.828 | 6.883 | 6.199 |
+| Batch | Prior | 3.572 | 4.219 | 4.289 | 3.684 |
+| Batch | Revised | 3.471 | 4.097 | 4.177 | 3.562 |
+
+![Windowed median by step](orbit-cost.svg)
+![Batch median by step](batch-cost.svg)
+
+In batch mode 28 of 29 revised tail samples fall in the second half. Windowed captures also contain two bursts of 12 consecutive solver intervals above 3 ms. In [prior C](tail/priorC.csv) frames 341 to 352 the solver median jumped from 0.635 to 7.072 ms. In [revised B](tail/leanB.csv) frames 818 to 829 it jumped from 0.639 to 7.214 ms. Both start near orbit step 100 but most passes through those steps are quiet. Median spacing between successive starts during the bursts remained 16.98 and 16.66 ms respectively.
+
+The bursts occur before tracing. These timestamps cannot separate GPU scheduling waits from shader execution. A correlated scheduler trace would be needed. Per-launch windowed p99 reached 12.923 and 12.841 ms respectively. The small pooled improvement does not guarantee smoother presentation.
+
+Run the D3D12 command above with no kernel flag for revised or `-priorKerr` for prior. Repeat with `-batchmode`. From this directory run `python tail_profile.py` for launch statistics, `python tail_profile.py opt1.csv opt2.csv` for the first experiment and `python tail_plot.py` for the charts. CI audits [saved samples](tail/) offline.
 
 ### Why did some D3D11 intervals reach 16 ms?
 

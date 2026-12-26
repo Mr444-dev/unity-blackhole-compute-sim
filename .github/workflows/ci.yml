@@ -27,6 +27,8 @@ jobs:
         working-directory: volume
       - run: python analyze_tails.py
         working-directory: volume
+      - run: python tail_profile.py
+        working-directory: volume
       - run: python report.py
         working-directory: volume
       - run: python -m playwright install --with-deps chromium

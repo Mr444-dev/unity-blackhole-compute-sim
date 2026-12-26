@@ -10,6 +10,7 @@ public sealed class KerrVolume : MonoBehaviour
     ComputeShader shader;
     ComputeBuffer state, next, repaired, forces, errors;
     RenderTexture volume, frame;
+    int leanTrace;
     int seed, flux, advance, trace, step, frames;
     string folder;
     bool record, benchmark;
@@ -36,8 +37,7 @@ public sealed class KerrVolume : MonoBehaviour
         first.WaitForCompletion();
         if (first.hasError) throw new InvalidOperationException("Reference readback failed");
         first.GetData<uint>().CopyTo(reference);
-        shader.SetInt("SkipEmpty",1);
-        shader.Dispatch(trace,(frame.width+7)/8,(frame.height+7)/8,1);
+        shader.Dispatch(leanTrace,(frame.width+7)/8,(frame.height+7)/8,1);
         var second=AsyncGPUReadback.Request(frame,0);
         second.WaitForCompletion();
         if (second.hasError) throw new InvalidOperationException("Candidate readback failed");
@@ -45,7 +45,6 @@ public sealed class KerrVolume : MonoBehaviour
         int changed=0;
         for(int i=0;i<reference.Length;i++) if(reference[i]!=pixels[i]) changed++;
         differences.Add($"{step},{changed},{reference.Length}");
-        shader.SetInt("SkipEmpty",0);
         if(step==239) {
             Directory.CreateDirectory(folder);
             File.WriteAllLines(Path.Combine(folder,"pixels.csv"),differences);
@@ -115,7 +114,8 @@ public sealed class KerrVolume : MonoBehaviour
         seed=shader.FindKernel("Seed");
         flux=shader.FindKernel("Flux");
         advance=shader.FindKernel("Advance");
-        trace=shader.FindKernel("Trace");
+        leanTrace=shader.FindKernel("TraceLean");
+        trace=compare || Has("-priorKerr") || Has("-referenceKerr") ? shader.FindKernel("Trace") : leanTrace;
         state=new ComputeBuffer(Count,32);
         next=new ComputeBuffer(Count,32);
         repaired=new ComputeBuffer(Count,32);
@@ -155,6 +155,10 @@ public sealed class KerrVolume : MonoBehaviour
         shader.SetBuffer(advance,"Forces",forces);
         shader.SetTexture(trace,"Gas",volume);
         shader.SetTexture(trace,"Frame",frame);
+        if(compare) {
+            shader.SetTexture(leanTrace,"Gas",volume);
+            shader.SetTexture(leanTrace,"Frame",frame);
+        }
     }
 
     void Update()
