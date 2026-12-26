@@ -41,10 +41,21 @@ class PublicDemos(unittest.TestCase):
                         get("[data-panel=quality]").click()
                         wait.until(lambda _: get("#rule").is_displayed())
                     elif demo == "lab":
-                        print("Impact viewer", get("#tip").get_property("textContent"))
-                        wait.until(lambda _: "Click to fire" in get("#tip").get_property("textContent"))
-                        get("#fire").click()
-                        wait.until(lambda _: get("#time").get_property("value") not in ("", "0.000 s"))
+                        def status():
+                            return browser.execute_script("""
+                                const el=id=>document.getElementById(id);
+                                return [el('tip').textContent, el('time').value,
+                                        !!document.querySelector('#stage canvas'),
+                                        document.visibilityState,
+                                        performance.getEntriesByType('resource')
+                                         .filter(x=>x.name.includes('.wasm')).map(x=>x.duration)];
+                            """)
+                        try:
+                            WebDriverWait(browser, 30).until(lambda _: "Click to fire" in status()[0])
+                            get("#fire").click()
+                            wait.until(lambda _: status()[1] not in ("", "0.000 s"))
+                        finally:
+                            print("Impact viewer", status())
                     else:
                         self.assertTrue(get("#open").is_enabled())
                     self.assertTrue(browser.execute_script(
