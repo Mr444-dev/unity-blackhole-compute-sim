@@ -1,0 +1,15 @@
+name: Public demo review in Safari
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  safari:
+    runs-on: macos-15
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: sudo safaridriver --enable
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/browser"
+          "$RUNNER_TEMP/browser/bin/pip" install selenium==4.35.0
+          "$RUNNER_TEMP/browser/bin/python" volume/safari.py
