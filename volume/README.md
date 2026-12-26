@@ -81,6 +81,19 @@ The bursts occur before tracing. These timestamps cannot separate GPU scheduling
 
 Run the D3D12 command above with no kernel flag for revised or `-priorKerr` for prior. Repeat with `-batchmode`. From this directory run `python tail_profile.py` for launch statistics, `python tail_profile.py opt1.csv opt2.csv` for the first experiment and `python tail_plot.py` for the charts. CI audits [saved samples](tail/) offline.
 
+### A repeatable GPU budget check
+
+Run one player at a time. Pass the KerrLab directory printed by the player. The script uses batch mode by default to reduce presentation interference. Add `-Windowed` for the hidden-window control. It saves the complete CSV in your working directory.
+
+```powershell
+./profile-kerr.ps1 -Player ./Builds/Orbit/Orbit.exe -CaptureDirectory $kerrLab
+python spikes.py
+```
+
+[Six additional launches](tail/) alternate present1..3 and isolated1..3 with the revised shader. The maximum measured intervals were 7.72 ms windowed and 5.04 ms batch. No sample exceeded 12 ms in 4,320 observations. GPU clocks were polled with nvidia-smi during this series, which may affect clock residency. Do not compare absolute speeds across campaigns.
+
+The historical runs still matter. Of two twelve-frame solver bursts, 12 combined samples exceeded 12 ms in prior C and 11 in revised B. In revised B the gap from the preceding trace end to solver start fell from 11.432 ms at frame 817 to 3.836 ms at 819. Start spacing remained near 16.67 ms. Frame 829 had a 7.543 ms solver but a 3.111 ms trace. A solver alarm and a total budget violation therefore count different events. A system GPU trace is still needed to distinguish queue preemption from in-pass work. Batch timing is for compute comparisons only. It cannot certify interactive smoothness.
+
 ### Why did some D3D11 intervals reach 16 ms?
 
 In the two historical captures, 44 of 49 solver intervals over 3 ms started at the exact tick of the preceding trace end (excluding the first frame of each run). Ordinary intervals usually followed an 11 ms gap. The resets alone cannot explain this pattern.
