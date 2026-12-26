@@ -37,7 +37,30 @@ A first induction update accumulated divergence at fixed boundaries. A curl upda
 
 [All seven samples](fields.csv) contain finite conserved variables and positive densitized mass. The divergence check excludes the outermost layer. Grid mass fell 5.566%. Frozen boundaries and excision exchange mass with the active grid. No separate boundary flux budget was measured, so this loss cannot be attributed entirely to accretion. Numerical diffusion also erases structure. A convergence study, independent shock benchmarks and long evolutions remain open.
 
-## Timing scope
+## Native D3D11 timestamps
+
+Windows standalone, Unity 6000.7.0f1, GTX 1660 SUPER, driver 32.0.16.1714, 1920 x 1080, hidden window. Each launch warms up for 240 frames and measures three subsequent 240-step loops. GPU intervals include reseeding once per loop and exclude the GUI draw and presentation.
+
+| Capture | Interval (ms) | Median | p95 | p99 |
+| --- | --- | ---: | ---: | ---: |
+| [A](gpu-ticks.csv) | Evolution | 0.465 | 10.050 | 12.853 |
+| A | Trace | 4.834 | 6.165 | 7.663 |
+| A | Combined | 5.343 | 16.208 | 16.747 |
+| [B](gpu-repeat.csv) | Evolution | 0.488 | 0.543 | 11.266 |
+| B | Trace | 5.023 | 5.726 | 6.336 |
+| B | Combined | 5.560 | 6.285 | 16.321 |
+
+Ray tracing dominates the typical frame. The long tail varies most in the evolution interval. Queue stalls and scheduling can contribute to elapsed time. These captures cannot isolate the cause or predict uncapped FPS.
+
+[The native probe](KerrClock.cpp) brackets the dispatches with timestamps inside a per-frame disjoint query. It reads back after all dispatches. The player rejects invalid intervals. Keep ticks as integers until after subtraction. Recompute the paired percentiles here with `python gpu_report.py gpu-ticks.csv gpu-repeat.csv`.
+
+### Capture another run
+
+1. Close Unity. From the project root run `volume\build-clock.cmd` with Visual Studio x64 C++ tools and Windows SDK installed.
+2. Build the Windows player as above. Run `Builds\Orbit\Orbit.exe -kerr -gpuKerr -force-d3d11 -screen-fullscreen 0 -screen-width 1920 -screen-height 1080`. Do not combine with recording or the frame pacing mode.
+3. Check the log for `GPU queries saved`. Copy `KerrLab/gpu-ticks.csv` from the persistent data directory before repeating. The player replaces that file on success.
+
+## Earlier frame pacing experiment
 
 GTX 1660 SUPER, Windows, D3D12, 1920 × 1080, hidden standalone player. One sequence warms up the player. Three more produce [720 samples](final.csv) with distinct timestamps. Frame intervals measured 16.667 ms at p50, 16.681 ms at p95 and 16.909 ms at p99. Pacing near 60 Hz does not establish uncapped throughput.
 

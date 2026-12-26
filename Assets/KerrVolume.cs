@@ -13,6 +13,38 @@ public sealed class KerrVolume : MonoBehaviour
     int seed, flux, advance, trace, step, frames;
     string folder;
     bool record, benchmark;
+    IntPtr clock;
+    const int Warmup = 240, Samples = 720;
+    [System.Runtime.InteropServices.DllImport("KerrClock", CallingConvention = System.Runtime.InteropServices.CallingConvention.Cdecl)]
+    static extern IntPtr InitClock(IntPtr texture);
+    [System.Runtime.InteropServices.DllImport("KerrClock", CallingConvention = System.Runtime.InteropServices.CallingConvention.Cdecl)]
+    static extern int ReadClock(int i, [System.Runtime.InteropServices.Out] ulong[] ticks);
+
+    void DrainClock()
+    {
+        GL.IssuePluginEvent(clock, Samples*3);
+        var t = new ulong[4];
+        if (ReadClock(Samples-1,t)==0) {
+            if (++frames > Warmup+Samples+300) {
+                Debug.LogError("GPU query timeout");
+                Application.Quit(2);
+            }
+            return;
+        }
+        var rows = new List<string>{"frame,start,split,end,hz"};
+        for (int i=0;i<Samples;i++) {
+            if (ReadClock(i,t)==0 || t[3]==0 || t[0]>=t[1] || t[1]>=t[2]) {
+                Debug.LogError($"Invalid or disjoint GPU sample {i}");
+                Application.Quit(3);
+                return;
+            }
+            rows.Add(FormattableString.Invariant($"{i+Warmup},{t[0]},{t[1]},{t[2]},{t[3]}"));
+        }
+        Directory.CreateDirectory(folder);
+        File.WriteAllLines(Path.Combine(folder,"gpu-ticks.csv"),rows);
+        Debug.Log("GPU queries saved");
+        Application.Quit();
+    }
     readonly FrameTiming[] timing = new FrameTiming[1];
     readonly List<string> samples = new() { "frame,gpu_ms,interval_ms,timestamp" };
 
@@ -54,6 +86,18 @@ public sealed class KerrVolume : MonoBehaviour
         frame=new RenderTexture(Screen.width,Screen.height,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Linear){
             enableRandomWrite=true};
         frame.Create();
+        if (Has("-gpuKerr")) {
+            if (!record && !benchmark && SystemInfo.graphicsDeviceType==GraphicsDeviceType.Direct3D11) {
+                try { clock=InitClock(frame.GetNativeTexturePtr()); }
+                catch (DllNotFoundException) { Debug.LogError("Build KerrClock.dll before using -gpuKerr"); }
+            }
+            if (clock==IntPtr.Zero) {
+                Debug.LogError("Use -gpuKerr alone with the D3D11 player and KerrClock plug-in");
+                enabled=false;
+                Application.Quit(1);
+                return;
+            }
+        }
         shader.SetVector("Size",new Vector4(frame.width,frame.height,0,0));
         shader.SetBuffer(flux,"Forces",forces);
         shader.SetBuffer(flux,"Errors",errors);
@@ -66,6 +110,10 @@ public sealed class KerrVolume : MonoBehaviour
 
     void Update()
     {
+        if (clock!=IntPtr.Zero && frames>=Warmup+Samples) { DrainClock(); return; }
+        int marker=(frames-Warmup)*3;
+        bool measure=clock!=IntPtr.Zero && marker>=0;
+        if (measure) GL.IssuePluginEvent(clock, marker);
         if (step==240) step=0;
         if(step==0){
             errors.SetData(new uint[1]);
@@ -78,8 +126,10 @@ public sealed class KerrVolume : MonoBehaviour
         shader.SetBuffer(advance,"State",next);
         shader.Dispatch(advance,16,16,8);
         (state,next)=(next,state);
+        if (measure) GL.IssuePluginEvent(clock, marker+1);
         shader.SetFloat("Phase",step/239f);
         shader.Dispatch(trace,(frame.width+7)/8,(frame.height+7)/8,1);
+        if (measure) GL.IssuePluginEvent(clock, marker+2);
         if(record){
             var prior=RenderTexture.active;
             RenderTexture.active=frame;

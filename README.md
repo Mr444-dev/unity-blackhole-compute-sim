@@ -25,7 +25,7 @@ Grid mass fell **5.566%** between steps 1 and 240. I did not measure a separate 
 
 [1080p film and binary snapshots](https://github.com/Mr444-dev/unity-blackhole-compute-sim/releases/tag/volume-4) · [Run the solver](volume/) · [Raw frame intervals](volume/final.csv)
 
-Launch the player with `-kerr`. The experiment loops every 240 steps. The GTX 1660 SUPER recorded a median **frame interval** of 16.67 ms across 720 samples at 1080p. Unity returned no usable GPU timestamps.
+Launch the player with `-kerr`. On a GTX 1660 SUPER at 1080p the **median GPU interval for simulation and ray tracing was 5.34 and 5.56 ms** across two D3D11 runs. The tail varied substantially (p95 of 16.21 and 6.29 ms). [Inspect both captures](volume/#native-d3d11-timestamps). The earlier 16.67 ms D3D12 result measures frame pacing.
 
 ## One step on the GPU
 
