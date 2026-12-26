@@ -2,7 +2,7 @@
 import unittest
 from selenium import webdriver
 from selenium.webdriver.common.by import By
-from selenium.webdriver.support.ui import Select, WebDriverWait
+from selenium.webdriver.support.ui import WebDriverWait
 
 BASE = "https://portfolio.michaelrusinek.workers.dev/demos/"
 
@@ -32,14 +32,19 @@ class PublicDemos(unittest.TestCase):
                         get("#orbit").click()
                         self.assertTrue(get("#save").is_enabled())
                     elif demo == "omnitwin":
-                        Select(get("#client")).select_by_value("5")
+                        browser.execute_script(
+                            "const c=arguments[0]; c.value='5'; "
+                            "for(const e of ['input','change']) c.dispatchEvent(new Event(e,{bubbles:true}))",
+                            get("#client"))
                         wait.until(lambda _: "833" in get("#a").text)
                     elif demo == "procurescope":
                         get("[data-panel=quality]").click()
                         wait.until(lambda _: get("#rule").is_displayed())
                     elif demo == "lab":
+                        print("Impact viewer", get("#tip").get_property("textContent"))
+                        wait.until(lambda _: "Click to fire" in get("#tip").get_property("textContent"))
                         get("#fire").click()
-                        wait.until(lambda _: get("#time").text not in ("", "0.000 s"))
+                        wait.until(lambda _: get("#time").get_property("value") not in ("", "0.000 s"))
                     else:
                         self.assertTrue(get("#open").is_enabled())
                     self.assertTrue(browser.execute_script(
