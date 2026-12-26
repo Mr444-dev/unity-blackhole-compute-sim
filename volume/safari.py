@@ -51,7 +51,14 @@ class PublicDemos(unittest.TestCase):
                                          .filter(x=>x.name.includes('.wasm')).map(x=>x.duration)];
                             """)
                         try:
-                            WebDriverWait(browser, 30).until(lambda _: "Click to fire" in status()[0])
+                            result = browser.execute_async_script("""
+                                const done=arguments[0];
+                                import(document.querySelector('script[type=module]').src)
+                                  .then(()=>done('initialized'), e=>done(String(e)+' '+e.stack));
+                            """)
+                            print("Module status",result)
+                            self.assertEqual(result,"initialized")
+                            WebDriverWait(browser, 15).until(lambda _: "Click to fire" in status()[0])
                             get("#fire").click()
                             wait.until(lambda _: status()[1] not in ("", "0.000 s"))
                         finally:
