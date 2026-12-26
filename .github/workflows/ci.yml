@@ -25,6 +25,8 @@ jobs:
       - run: python docs/fluid_report.py
       - run: python gpu_report.py gpu-ticks.csv gpu-repeat.csv
         working-directory: volume
+      - run: python analyze_tails.py
+        working-directory: volume
       - run: python report.py
         working-directory: volume
       - run: python -m playwright install --with-deps chromium

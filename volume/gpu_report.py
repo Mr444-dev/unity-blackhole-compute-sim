@@ -1,4 +1,4 @@
-"""Audit one 720-frame D3D11 query capture. No dependencies."""
+"""Audit one 720-frame D3D11 or D3D12 query capture. No dependencies."""
 import csv
 import sys
 from pathlib import Path

@@ -169,6 +169,7 @@ void Advance(uint3 id:SV_DispatchThreadID){
     c.b.xyz-=dt/(2*dx)*float3(ey.z-ez.y,ez.x-ex.z,ex.y-ey.x);
     State[i]=c;
 }
+int SkipEmpty;
 [numthreads(8,8,1)]
 void Trace(uint3 id:SV_DispatchThreadID){
     if(any(float2(id.xy)>=Size))return;
@@ -192,6 +193,8 @@ void Trace(uint3 id:SV_DispatchThreadID){
         float u=mid.x;
         phi+=sweep+h*a*u*(2-a*l*u)/(1-2*u+a*a*u*u);
         if(u<.068 || abs(mid.y)>.9)continue;
+        // At |z| > 4 the vertical attenuation is below 4.2e-10.
+        if (SkipEmpty && abs(mid.y)>4*u) continue;
         float r=1/u;
         // Boyer-Lindquist to Cartesian Kerr-Schild azimuth.
         float root=sqrt(1-a*a);
@@ -200,6 +203,7 @@ void Trace(uint3 id:SV_DispatchThreadID){
         float3 p=float3(sqrt(saturate(1-mid.y*mid.y))*sqrt(r*r+a*a)*float2(cos(az),sin(az)),r*mid.y);
         float4 gas=Gas.SampleLevel(samplerGas,.5+p/(dx*N),0);
 
+        if (SkipEmpty && gas.x<=.002) continue;
         float shift=sqrt(max(.01,1-3*u+2*a*u*sqrt(u)))/max(.18,1+(a-l)*u*sqrt(u));
         float spiral=14*log(r)+3*az;
         float textureDetail=.8+.14*sin(spiral*3+sin(7*p.z))+.06*sin(spiral*12+sin(16*r));

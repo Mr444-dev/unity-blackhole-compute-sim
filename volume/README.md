@@ -37,6 +37,34 @@ A first induction update accumulated divergence at fixed boundaries. A curl upda
 
 [All seven samples](fields.csv) contain finite conserved variables and positive densitized mass. The divergence check excludes the outermost layer. Grid mass fell 5.566%. Frozen boundaries and excision exchange mass with the active grid. No separate boundary flux budget was measured, so this loss cannot be attributed entirely to accretion. Numerical diffusion also erases structure. A convergence study, independent shock benchmarks and long evolutions remain open.
 
+## Direct3D 12
+
+Three timestamps bracket the solver and trace on Unity's direct command list. [KerrClock12.cpp](KerrClock12.cpp) gets frequency from the graphics queue, resolves all 2,160 queries once per launch and waits for Unity's frame fence before mapping the results. No readback takes place inside the timed interval. These are elapsed queue intervals, excluding the subsequent GUI draw and presentation.
+
+GTX 1660 SUPER, Windows, Unity 6000.7.0f1 standalone, 1920 × 1080. Each launch discards 240 warmup steps and measures 720 more. Same executable, hidden window, reference / optimized / optimized / reference order. Each column below is computed from all 1,440 paired intervals for that mode.
+
+| Combined interval | [Reference A](ref1.csv) + [B](ref2.csv) | [Optimized A](opt1.csv) + [B](opt2.csv) |
+| --- | ---: | ---: |
+| Median | 5.522 ms | 5.128 ms |
+| p95 | 6.297 ms | 6.156 ms |
+| p99 | 6.384 ms | 6.550 ms |
+
+The trace dominated the baseline. Skipping gas below the opacity threshold and samples above four vertical units (attenuation below 4.2e-10) lowered the median 7.1%. The p99 regressed. Two repeats cannot establish a stable tail difference. The vertical cutoff is an approximation. [All 240 output frames](pixels.csv) matched byte for byte in a separate 1080p comparison against the same fluid states. Other cameras or parameters may differ.
+
+### Reproduce
+
+1. Close Unity. Run `volume\build-clock.cmd "D:\Unity 6000.7.0f1\Editor\Data\PluginAPI"` from the project root, substituting your editor path. The argument builds both DLLs using Unity's local native headers. Without the argument only D3D11 builds.
+2. Build the Windows player. Run `Builds\Orbit\Orbit.exe -kerr -gpuKerr -force-d3d12 -screen-fullscreen 0 -screen-width 1920 -screen-height 1080`. Add `-referenceKerr` for the old trace. Save each successful `KerrLab/gpu12-ticks.csv` before the next launch.
+3. Replace `-gpuKerr` with `-compareKerr` for the untimed comparison. Run `python analyze_tails.py` from this directory to audit the committed files. CI checks the stored data and compiles shaders and the D3D11 probe. The Unity SDK build and hardware measurements run locally.
+
+### Why did some D3D11 intervals reach 16 ms?
+
+In the two historical captures, 44 of 49 solver intervals over 3 ms started at the exact tick of the preceding trace end (excluding the first frame of each run). Ordinary intervals usually followed an 11 ms gap. The resets alone cannot explain this pattern.
+
+I repeated the reference trace on D3D11 with the same resolution and executable. In the [windowed run](window11.csv) 29 of 33 long intervals after frame one shared a boundary. Combined p95 was 15.025 ms. Adding `-batchmode` removed the usual presentation path. In [that run](batch11.csv) there were no such long intervals and p95 was 5.131 ms. No D3D12 solver interval exceeded 3 ms in the four runs either.
+
+This is consistent with presentation or queue waits falling inside the D3D11 markers. Batch mode also changes scheduling and load. A timestamp pair cannot separate idle time from active execution or identify a particular driver stall.
+
 ## Native D3D11 timestamps
 
 Windows standalone, Unity 6000.7.0f1, GTX 1660 SUPER, driver 32.0.16.1714, 1920 x 1080, hidden window. Each launch warms up for 240 frames and measures three subsequent 240-step loops. GPU intervals include reseeding once per loop and exclude the GUI draw and presentation.
@@ -57,7 +85,7 @@ Ray tracing dominates the typical frame. The long tail varies most in the evolut
 ### Capture another run
 
 1. Close Unity. From the project root run `volume\build-clock.cmd` with Visual Studio x64 C++ tools and Windows SDK installed.
-2. Build the Windows player as above. Run `Builds\Orbit\Orbit.exe -kerr -gpuKerr -force-d3d11 -screen-fullscreen 0 -screen-width 1920 -screen-height 1080`. Do not combine with recording or the frame pacing mode.
+2. Build the Windows player as above. Run `Builds\Orbit\Orbit.exe -kerr -gpuKerr -referenceKerr -force-d3d11 -screen-fullscreen 0 -screen-width 1920 -screen-height 1080`. Do not combine with recording or the frame pacing mode.
 3. Check the log for `GPU queries saved`. Copy `KerrLab/gpu-ticks.csv` from the persistent data directory before repeating. The player replaces that file on success.
 
 ## Earlier frame pacing experiment
